@@ -379,7 +379,9 @@ interface FlagUrlProvider {
 }
 ```
 
-- Shared widgets: `WeatherIcon`, `LoadingIndicator`, `ErrorState`
+- Shared widgets: `WeatherIcon`, `LoadingIndicator`, `ErrorState`, and `Modifier.shimmerEffect()`
+  (`component/Shimmer.kt`) — a looping gradient sweep that a placeholder `Spacer` wears while its
+  real content loads
 - Assets: `res/drawable/*` (33 files) and `res/raw/*` (14 files), copied from
   `/Users/chenhsin/Desktop/weather-app-reference/res`
 
@@ -425,20 +427,45 @@ sealed interface SearchResults {
     data class Loaded(val cards: List<CityCardUi>) : SearchResults
 }
 
-@Immutable
+// Every state carries the card's chrome, so an unloaded card is a real card rather than a
+// grey box — see decision 27.
 sealed interface CityCardUi {
     val city: City
-    data class NotRequested(override val city: City) : CityCardUi
-    data class Loading(override val city: City) : CityCardUi
-    data class Failed(override val city: City, val message: String) : CityCardUi
+    val flagUrl: String?
+    val subtitle: String               // "Tokyo, Japan"
+    val backgroundRes: Int
+
+    data class NotRequested(
+        override val city: City,
+        override val flagUrl: String?,
+        override val subtitle: String,
+        override val backgroundRes: Int,
+    ) : CityCardUi
+
+    data class Loading(
+        override val city: City,
+        override val flagUrl: String?,
+        override val subtitle: String,
+        override val backgroundRes: Int,
+    ) : CityCardUi
+
+    data class Failed(
+        override val city: City,
+        override val flagUrl: String?,
+        override val subtitle: String,
+        override val backgroundRes: Int,
+        val message: String,
+    ) : CityCardUi
+
+    @Immutable
     data class Loaded(
         override val city: City,
-        val flagUrl: String?,
-        val subtitle: String,          // "Tokyo, Japan"
+        override val flagUrl: String?,
+        override val subtitle: String,
+        override val backgroundRes: Int,
         val temperature: String,       // "31°"
         val conditionText: String,     // "Partly cloudy"
         val highLow: String,           // "H:31° L:23°"
-        @DrawableRes val backgroundRes: Int,
         val days: List<DayCellUi>,     // 7 entries
     ) : CityCardUi
 }
@@ -451,16 +478,21 @@ data class DayCellUi(
     val low: String,                   // "23°"
 )
 
-@Immutable
 sealed interface CurrentLocationUi {
     data object Idle : CurrentLocationUi               // initial, unloaded and greyed out
     data object RequestingPermission : CurrentLocationUi
     data object PermanentlyDenied : CurrentLocationUi  // shows an "open settings" prompt
     data object Locating : CurrentLocationUi
     data class Failed(val message: String) : CurrentLocationUi
+    @Immutable
     data class Loaded(val city: City, val card: CityCardUi.Loaded) : CurrentLocationUi
 }
 ```
+
+`@Immutable` sits on the branch that actually holds a `List` — `CityCardUi.Loaded`, and
+`CurrentLocationUi.Loaded` through it — rather than on the sealed parent, which is what §12's
+"only where it is needed" asks for. `SearchResults` keeps it on the interface because every branch
+of it participates in the list's recomposition.
 
 ### UiIntent
 
@@ -507,6 +539,7 @@ state transition, which `/mvi-structure` explicitly warns against.
 | Deduplication | On `CardBecameVisible`, if the card is not `NotRequested` the reducer **returns the current state** — a free no-op that never fires `onTransition`. No `requestedIds` field is needed |
 | Scrolling away | In-flight requests are **not** cancelled. By the time the card returns it is already `Loaded`, and cancelling would just re-fetch on the way back |
 | Card taps | Only a `Failed` card retries (`CardClicked`). `NotRequested`, `Loading` and `Loaded` all navigate to Detail |
+| Unloaded card rendering | Name, flag, subtitle and a background render from the first paint. The condition is not known yet, so the background is `WeatherCondition.UNKNOWN`; the temperature block is a shimmering `Spacer`, not a spinner |
 | Current Location card | Starts at `Idle` regardless of permission state and fetches nothing until tapped |
 
 ### Permission flow
@@ -656,6 +689,9 @@ tests.
   (`SearchTextProvider`, `DetailTextProvider`), each with its own `strings.xml`. Error copy and the
   `31°` format are duplicated across the two features on purpose.
 - **Drawables come from `WeatherDrawableProvider`**, never `R.drawable.*` inside a composable.
+  `@Preview` bodies are exempt, as they are from the no-hard-coded-strings rule above: a preview is
+  tooling, not shipped UI. Every preview is wrapped in `WeatherTheme { }`, because the app is dark
+  only and an unwrapped preview renders against Material's default light palette.
 - **`@Immutable` only where it is needed** — data classes holding a `List` or `Map` that take part
   in Compose recomposition.
 - **Few comments.** Where an explanation is warranted, two lines is the maximum.
@@ -706,6 +742,8 @@ Each entry records what was chosen and what it beat.
 | 24 | `spec.md` plus implementation tickets | Follows the repo convention in `docs/agents/issue-tracker.md` |
 | 25 | Stop and report after every ticket | Smallest loss when a direction turns out wrong, especially across build-logic and the MVI skeleton |
 | 26 | `:core:ui` depends on `:core:domain` | `WeatherDrawableProvider` is declared in terms of `WeatherCondition` (§7), which the table above originally forbade — the table was drawn before that interface existed. The dependency is inward, `implementation`, and onto a zero-dependency pure-Kotlin module, so it costs nothing; the rule worth keeping is that domain knows nothing of UI, and that one holds. Rejected: a parallel `WeatherDrawableType` enum in `:core:ui` (the `WeatherCondition` → `WeatherDrawableType` mapping can only live where both are visible, i.e. duplicated in both features); splitting the artwork into its own module (every consumer — both features *and* `:app`, which needs `uiModule` for DI — would take both halves, so the boundary would be bookkeeping, and §20 already rules against structure for the diagram's sake); declaring the interface in `:core:domain` (the implementation still needs `R`, so `:core:ui → :core:domain` survives, and domain starts handing out Android resource ids); the same with the implementation in `:core:data` (trades one legal inward edge for a sideways `:core:data → :core:ui` between two outer rings, and files artwork naming under the Retrofit module) |
+
+| 27 | The card's chrome is hoisted onto `CityCardUi` itself, and a loading card shimmers | Every state now carries `flagUrl`, `subtitle` and `backgroundRes`, which the ViewModel can fill from the `City` alone — none of them waits on the forecast. So a card that has not loaded draws the real card (name, flag, subtitle, background) with only the weather block shimmering, instead of the grey box with a centred spinner it drew before. The forecast supplies just the condition-dependent parts, so arrival changes the background and fills the weather block rather than replacing the whole card. Rejected: keeping the chrome only on `Loaded` (the unloaded card had nothing to show but a name, and the list visibly re-laid-out as each card landed) and a `CardChrome` value type shared by the four branches (one more type for four fields the interface already names). Consequence: `@Immutable` moves off the `CityCardUi` and `CurrentLocationUi` interfaces onto the `Loaded` branches, which are the ones holding a `List`; and `LoadingIndicator` is no longer used by a card, only by the screen's `Searching` state |
 
 ### One correction
 

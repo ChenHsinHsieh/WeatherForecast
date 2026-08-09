@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.interview.weatherforecast.core.ui.R
+import com.interview.weatherforecast.core.ui.theme.WeatherTheme
 
 /**
  * No content description: the condition is either spelled out in words beside the icon, or
@@ -27,7 +28,9 @@ fun WeatherIcon(
 @Preview(showBackground = true)
 @Composable
 fun WeatherIconPreview() {
-    WeatherIcon(
-        iconRes = R.drawable.ic_weather_partly_cloudy_day
-    )
+    WeatherTheme {
+        WeatherIcon(
+            iconRes = R.drawable.ic_weather_partly_cloudy_day
+        )
+    }
 }

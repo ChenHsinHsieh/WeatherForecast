@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Weather</string>
+    <string name="search_hint">Search for a city</string>
+    <string name="search_current_location">Current Location</string>
+    <string name="search_no_results">No cities match that name</string>
+    <string name="search_today">Today</string>
+
+    <string name="search_temperature">%1$d°</string>
+    <string name="search_high_low">H:%1$s L:%2$s</string>
+
+    <string name="search_error_network">No internet connection</string>
+    <string name="search_error_not_found">We could not find that</string>
+    <string name="search_error_location">Your location is unavailable</string>
+    <string name="search_error_unknown">Something went wrong</string>
+
+    <string name="search_condition_clear">Clear</string>
+    <string name="search_condition_partly_cloudy">Partly cloudy</string>
+    <string name="search_condition_cloudy">Cloudy</string>
+    <string name="search_condition_fog">Fog</string>
+    <string name="search_condition_drizzle">Drizzle</string>
+    <string name="search_condition_rain">Rain</string>
+    <string name="search_condition_snow">Snow</string>
+    <string name="search_condition_thunderstorm">Thunderstorm</string>
+    <string name="search_condition_unknown">Not available</string>
+</resources>

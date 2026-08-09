@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.interview.weatherforecast.core.ui.R
 import com.interview.weatherforecast.core.ui.theme.Dimen
+import com.interview.weatherforecast.core.ui.theme.WeatherTheme
 
 /** Sized for a full-screen state rather than a row, so it is this component's own metric. */
 private val OfflineIconSize = 48.dp
@@ -55,9 +56,11 @@ fun ErrorState(
 @Preview(showBackground = true)
 @Composable
 fun ErrorStatePreview() {
-    ErrorState(
-        message = "No internet connection",
-        retryLabel = "Retry",
-        onRetry = {},
-    )
+    WeatherTheme {
+        ErrorState(
+            message = "No internet connection",
+            retryLabel = "Retry",
+            onRetry = {},
+        )
+    }
 }

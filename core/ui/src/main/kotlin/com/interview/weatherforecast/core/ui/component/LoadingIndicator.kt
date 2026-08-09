@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.interview.weatherforecast.core.ui.theme.WeatherTheme
 
 @Composable
 fun LoadingIndicator(modifier: Modifier = Modifier) {
@@ -18,5 +19,7 @@ fun LoadingIndicator(modifier: Modifier = Modifier) {
 @Preview(showBackground = true)
 @Composable
 fun LoadingIndicatorPreview() {
-    LoadingIndicator()
+    WeatherTheme {
+        LoadingIndicator()
+    }
 }
