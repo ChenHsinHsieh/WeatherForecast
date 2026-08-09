@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+        The 200×200 ceiling is guidance for icons. The eighteen `bg_weather_*` drawables are
+        full-bleed card backgrounds drawn once per card, so the check is suppressed rather than obeyed.
+    -->
+    <issue id="VectorRaster" severity="ignore" />
+</lint>

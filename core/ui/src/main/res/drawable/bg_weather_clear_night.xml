@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Clear, by night.
+
+  Sky, then the `ic_weather_clear_night` motif the small forecast icons already use, scaled into the
+  band between the trailing-action corner and the forecast row — the one part of the frame a card
+  draws nothing on. That is what lets the motif keep its full brightness with no scrim over it.
+
+  The sky is dark everywhere, because a card's text can land anywhere the motif is not.
+  WeatherCardContrastTest rasterises this and sweeps the three regions that do carry text.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="400dp"
+    android:height="340dp"
+    android:viewportWidth="400"
+    android:viewportHeight="340">
+
+    <path android:pathData="M0,0h400v340h-400z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="340"
+                android:startColor="#10233F"
+                android:endColor="#070E22" />
+        </aapt:attr>
+    </path>
+
+    <group
+        android:translateX="253.12"
+        android:translateY="75.12"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <path android:strokeWidth="1" android:pathData="M60.3,32.58C55.28,53.7 73.6,74.35 95.33,72.51C91.52,85.77 79.2,95.5 64.54,95.5C46.84,95.5 32.5,81.34 32.5,63.9C32.5,47.87 44.61,34.63 60.3,32.58Z" android:strokeLineJoin="round" android:strokeColor="#72B9D5" android:strokeLineCap="round">
+            <aapt:attr name="android:fillColor">
+              <gradient android:startX="64" android:startY="32" android:endX="64" android:endY="96" android:type="linear">
+                <item android:offset="0" android:color="#FF86C3DB" />
+                <item android:offset="1" android:color="#FF72B9D5" />
+              </gradient>
+            </aapt:attr>
+          </path>
+    </group>
+</vector>

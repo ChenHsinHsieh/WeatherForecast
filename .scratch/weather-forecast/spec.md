@@ -67,8 +67,8 @@ project-root
 ```
 :app          ──▶ :features:search, :features:detail, :core:data, :core:domain, :core:ui, :core:common
 :features:*   ──▶ :core:domain, :core:ui, :core:common
-:core:ui      ──▶ (no project dependencies)
-:core:data    ──▶ :core:domain
+:core:ui      ──▶ :core:domain                         # WeatherCondition alone, see decision 26
+:core:data    ──▶ :core:domain, :core:common
 :core:domain  ──▶ (none)
 :core:common  ──▶ (no project dependencies)
 :core:testing ──▶ :core:domain, :core:common          # pulled in with testImplementation only
@@ -340,11 +340,13 @@ interface ReverseGeocoder {
 - `AppDispatchers` interface and `AppDispatchersImpl` (`io` / `default` / `main`)
 - `DateFormatter` interface and `DateFormatterImpl` — **formatting only**, producing nothing that
   needs translation:
-  - `weekdayShort(date: LocalDate, zoneId: String, offsetSeconds: Int): String` → `"Mon"`, via
-    `java.time`'s locale display name
+  - `weekdayShort(date: LocalDate): String` → `"Mon"`, via `java.time`'s locale display name
   - `hourLabel(time: LocalDateTime): String` → `"15:00"`
-  - Zone resolution: `runCatching { ZoneId.of(zoneId) }.getOrElse { ZoneOffset.ofTotalSeconds(offsetSeconds) }`
-  - Takes primitives rather than `CityZone` so that `:core:common` keeps zero project dependencies
+  - **Neither method takes a zone.** With `timezone=auto` the provider already answers in the city's
+    own local time, so a `LocalDate` already names the right day and re-applying a zone changes
+    nothing. Zone resolution belongs to `ForecastMapperImpl.toCityZone`, where it decides a real
+    value; putting it here as well only looked like it was doing work
+  - Takes `java.time` types alone, so `:core:common` keeps zero project dependencies
 - Kotlin extension functions
 
 The word "Today" needs translating, so it comes from a feature's `TextProvider`, not from here.
@@ -356,9 +358,13 @@ desktop/JVM variant), coroutines-core, koin-core. **No `api`.**
 
 ## 7. `:core:ui` (Android)
 
-- `theme/` — `Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`. **Dark only**: `WeatherTheme` hard-codes
-  the dark colour scheme and the template's `dynamicColor` and `isSystemInDarkTheme()` branches are
-  removed. `:app`'s `themes.xml` is locked to dark as well.
+- `theme/` — `Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`, `Dimen.kt`. **Dark only**: `WeatherTheme`
+  hard-codes the dark colour scheme and the template's `dynamicColor` and `isSystemInDarkTheme()`
+  branches are removed. `:app`'s `themes.xml` is locked to dark as well.
+- `Dimen` — the shared spacing scale in steps of 4dp (`spaceXs` … `spaceXl`). Screens spend
+  `Dimen.spaceM` rather than a `16.dp` literal, so a gap shared by two screens is either the same
+  token or a deliberate difference. The project's one `object`: "avoid `object`" guards testability,
+  and a constant table has neither behaviour nor a seam to substitute.
 - Providers:
 
 ```kotlin
@@ -699,6 +705,7 @@ Each entry records what was chosen and what it beat.
 | 23 | Dark theme only | The eighteen backgrounds keep their sky dark everywhere so that white text clears contrast anywhere the motif is not — their source comments cite a `WeatherCardContrastTest` guarding it. A light theme would need a whole set of assets that does not exist |
 | 24 | `spec.md` plus implementation tickets | Follows the repo convention in `docs/agents/issue-tracker.md` |
 | 25 | Stop and report after every ticket | Smallest loss when a direction turns out wrong, especially across build-logic and the MVI skeleton |
+| 26 | `:core:ui` depends on `:core:domain` | `WeatherDrawableProvider` is declared in terms of `WeatherCondition` (§7), which the table above originally forbade — the table was drawn before that interface existed. The dependency is inward, `implementation`, and onto a zero-dependency pure-Kotlin module, so it costs nothing; the rule worth keeping is that domain knows nothing of UI, and that one holds. Rejected: a parallel `WeatherDrawableType` enum in `:core:ui` (the `WeatherCondition` → `WeatherDrawableType` mapping can only live where both are visible, i.e. duplicated in both features); splitting the artwork into its own module (every consumer — both features *and* `:app`, which needs `uiModule` for DI — would take both halves, so the boundary would be bookkeeping, and §20 already rules against structure for the diagram's sake); declaring the interface in `:core:domain` (the implementation still needs `R`, so `:core:ui → :core:domain` survives, and domain starts handing out Android resource ids); the same with the implementation in `:core:data` (trades one legal inward edge for a sideways `:core:data → :core:ui` between two outer rings, and files artwork naming under the Retrofit module) |
 
 ### One correction
 

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Unknown, by night.
+
+  Sky and nothing else.
+
+  Deliberately the only one of the eighteen that draws no weather at all: a card whose conditions
+  are not known must not look like it is claiming any, and a "not available" glyph would be a claim
+  of its own. This is also what a card wears while it is still waiting for its forecast.
+
+  The sky is dark everywhere, because a card's text can land anywhere the motif is not.
+  WeatherCardContrastTest rasterises this and sweeps the three regions that do carry text.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="400dp"
+    android:height="340dp"
+    android:viewportWidth="400"
+    android:viewportHeight="340">
+
+    <path android:pathData="M0,0h400v340h-400z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="340"
+                android:startColor="#2A2E34"
+                android:endColor="#16181C" />
+        </aapt:attr>
+    </path>
+</vector>

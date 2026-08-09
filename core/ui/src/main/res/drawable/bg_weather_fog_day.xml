@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fog, by day.
+
+  Sky, then the `ic_weather_fog_day` motif the small forecast icons already use, scaled into the
+  band between the trailing-action corner and the forecast row — the one part of the frame a card
+  draws nothing on. That is what lets the motif keep its full brightness with no scrim over it.
+
+  The sky is dark everywhere, because a card's text can land anywhere the motif is not.
+  WeatherCardContrastTest rasterises this and sweeps the three regions that do carry text.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="400dp"
+    android:height="340dp"
+    android:viewportWidth="400"
+    android:viewportHeight="340">
+
+    <path android:pathData="M0,0h400v340h-400z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="340"
+                android:startColor="#41505C"
+                android:endColor="#1F2A33" />
+        </aapt:attr>
+    </path>
+
+    <group
+        android:translateX="253.12"
+        android:translateY="75.12"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <group>
+            <clip-path android:pathData="M0,0h128v75h-128z" />
+            <path android:strokeWidth="1" android:pathData="M64,72m-12.5,0a12.5,12.5 0,1 1,25 0a12.5,12.5 0,1 1,-25 0" android:strokeColor="#F8AF18">
+              <aapt:attr name="android:fillColor">
+                <gradient android:startX="64" android:startY="59" android:endX="64" android:endY="85" android:type="linear">
+                  <item android:offset="0" android:color="#FFFBBF24" />
+                  <item android:offset="1" android:color="#FFF8AF18" />
+                </gradient>
+              </aapt:attr>
+            </path>
+            <path android:pathData="M62,42C62,40.9 62.9,40 64,40C65.1,40 66,40.9 66,42V51.33C66,52.44 65.1,53.33 64,53.33C62.9,53.33 62,52.44 62,51.33V42Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M83.8,49.37C84.58,48.59 85.85,48.59 86.63,49.37C87.41,50.15 87.41,51.42 86.63,52.2L80.03,58.8C79.25,59.58 77.98,59.58 77.2,58.8C76.42,58.02 76.42,56.75 77.2,55.97L83.8,49.37Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M94,70C95.1,70 96,70.9 96,72C96,73.1 95.1,74 94,74H84.67C83.56,74 82.67,73.1 82.67,72C82.67,70.9 83.56,70 84.67,70H94Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M86.63,91.8C87.41,92.58 87.41,93.85 86.63,94.63C85.85,95.41 84.58,95.41 83.8,94.63L77.2,88.03C76.42,87.25 76.42,85.98 77.2,85.2C77.98,84.42 79.25,84.42 80.03,85.2L86.63,91.8Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M62,92.67C62,91.56 62.9,90.67 64,90.67C65.1,90.67 66,91.56 66,92.67V102C66,103.11 65.1,104 64,104C62.9,104 62,103.11 62,102V92.67Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M47.97,85.2C48.75,84.42 50.02,84.42 50.8,85.2C51.58,85.98 51.58,87.25 50.8,88.03L44.2,94.63C43.42,95.41 42.15,95.41 41.37,94.63C40.59,93.85 40.59,92.58 41.37,91.8L47.97,85.2Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M43.33,70C44.44,70 45.33,70.9 45.33,72C45.33,73.1 44.44,74 43.33,74H34C32.9,74 32,73.1 32,72C32,70.9 32.9,70 34,70H43.33Z" android:fillColor="#F8AF18" />
+            <path android:pathData="M50.8,55.97C51.58,56.75 51.58,58.02 50.8,58.8C50.02,59.58 48.75,59.58 47.97,58.8L41.37,52.2C40.59,51.42 40.59,50.15 41.37,49.37C42.15,48.59 43.42,48.59 44.2,49.37L50.8,55.97Z" android:fillColor="#F8AF18" />
+          </group>
+        <path android:pathData="M40,81H88" android:strokeWidth="3" android:fillColor="#00000000" android:strokeColor="#E2E8F0" android:strokeLineCap="round" />
+        <path android:pathData="M40,89H88" android:strokeWidth="3" android:fillColor="#00000000" android:strokeColor="#E2E8F0" android:strokeLineCap="round" />
+    </group>
+</vector>

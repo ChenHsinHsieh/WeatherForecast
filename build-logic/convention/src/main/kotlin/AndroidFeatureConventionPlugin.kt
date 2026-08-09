@@ -13,6 +13,9 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
             add("implementation", project(":core:domain"))
             add("implementation", project(":core:common"))
             add("implementation", project(":core:ui"))
+            // Declared rather than borrowed transitively: every feature ViewModel extends
+            // `FsmViewModel`, whose supertype `ViewModel` lives here. `:core:common` uses no `api`.
+            add("implementation", library("androidx-lifecycle-viewmodel"))
             add("implementation", library("androidx-lifecycle-viewmodel-compose"))
             add("implementation", library("androidx-lifecycle-runtime-compose"))
             add("implementation", library("androidx-navigation-compose"))

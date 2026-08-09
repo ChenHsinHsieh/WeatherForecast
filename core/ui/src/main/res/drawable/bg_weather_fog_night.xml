@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Fog, by night.
+
+  Sky, then the `ic_weather_fog_night` motif the small forecast icons already use, scaled into the
+  band between the trailing-action corner and the forecast row — the one part of the frame a card
+  draws nothing on. That is what lets the motif keep its full brightness with no scrim over it.
+
+  The sky is dark everywhere, because a card's text can land anywhere the motif is not.
+  WeatherCardContrastTest rasterises this and sweeps the three regions that do carry text.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="400dp"
+    android:height="340dp"
+    android:viewportWidth="400"
+    android:viewportHeight="340">
+
+    <path android:pathData="M0,0h400v340h-400z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="340"
+                android:startColor="#262E38"
+                android:endColor="#12161C" />
+        </aapt:attr>
+    </path>
+
+    <group
+        android:translateX="253.12"
+        android:translateY="75.12"
+        android:scaleX="0.92"
+        android:scaleY="0.92">
+        <group>
+            <clip-path android:pathData="M0,0h128v75h-128z" />
+            <path android:strokeWidth="1" android:pathData="M61.25,40.59C57.94,55.2 70.67,69.1 85.32,68.03C82.65,76.96 74.3,83.5 64.37,83.5C52.28,83.5 42.5,73.84 42.5,61.93C42.5,51.07 50.65,42.08 61.25,40.59Z" android:strokeLineJoin="round" android:strokeColor="#72B9D5" android:strokeLineCap="round">
+              <aapt:attr name="android:fillColor">
+                <gradient android:startX="64" android:startY="40" android:endX="64" android:endY="84" android:type="linear">
+                  <item android:offset="0" android:color="#FF86C3DB" />
+                  <item android:offset="1" android:color="#FF72B9D5" />
+                </gradient>
+              </aapt:attr>
+            </path>
+          </group>
+        <path android:pathData="M40,81H88" android:strokeWidth="3" android:fillColor="#00000000" android:strokeColor="#E2E8F0" android:strokeLineCap="round" />
+        <path android:pathData="M40,89H88" android:strokeWidth="3" android:fillColor="#00000000" android:strokeColor="#E2E8F0" android:strokeLineCap="round" />
+    </group>
+</vector>

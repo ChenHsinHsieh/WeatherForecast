@@ -31,13 +31,13 @@ the features, and `:core:common` must not depend on compose-runtime.
 
 - `AppDispatchers` interface and `AppDispatchersImpl` (`io` / `default` / `main`)
 - `DateFormatter` interface and `DateFormatterImpl`:
-  - `weekdayShort(date: LocalDate, zoneId: String, offsetSeconds: Int): String`
+  - `weekdayShort(date: LocalDate): String`
   - `hourLabel(time: LocalDateTime): String`
-  - Zone resolution:
-    `runCatching { ZoneId.of(zoneId) }.getOrElse { ZoneOffset.ofTotalSeconds(offsetSeconds) }`
+  - **Neither takes a zone.** `timezone=auto` means the provider already answers in the city's own
+    local time, so a `LocalDate` names the right day on its own. Zone resolution stays in
+    `ForecastMapperImpl.toCityZone`, its one load-bearing home
   - **It produces nothing that needs translating** — "Today" belongs to a feature's `TextProvider`
-  - It takes primitives rather than `CityZone` so that `:core:common` keeps zero project
-    dependencies
+  - It takes `java.time` types alone so that `:core:common` keeps zero project dependencies
 - Kotlin extension functions
 - `di/commonModule.kt` with `singleOf` bindings
 
@@ -58,8 +58,14 @@ The full-bleed backgrounds trip lint's `VectorRaster` check (over 200×200); sup
 
 ### `theme/`
 
-`Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`. **Dark only**: `WeatherTheme` hard-codes the dark
-colour scheme, and the template's `dynamicColor` and `isSystemInDarkTheme()` branches are removed.
+`Color.kt`, `Type.kt`, `Shape.kt`, `Theme.kt`, `Dimen.kt`. **Dark only**: `WeatherTheme` hard-codes
+the dark colour scheme, and the template's `dynamicColor` and `isSystemInDarkTheme()` branches are
+removed.
+
+`Dimen` is the shared spacing scale in steps of 4dp (`spaceXs` … `spaceXl`), public so that features
+spend `Dimen.spaceM` instead of a `16.dp` literal. It is the one `object` in the project: the "avoid
+`object`" rule guards testability, and a table of constants has neither behaviour nor a seam to
+substitute.
 
 ### Providers
 
