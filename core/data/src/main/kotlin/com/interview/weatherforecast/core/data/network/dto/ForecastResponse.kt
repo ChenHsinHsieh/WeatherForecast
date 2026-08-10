@@ -36,4 +36,5 @@ internal data class HourlyDto(
     val time: List<String>,
     @SerialName("weather_code") val weatherCode: List<Int>,
     @SerialName("temperature_2m") val temperature: List<Double>,
+    @SerialName("is_day") val isDay: List<Int>,
 )

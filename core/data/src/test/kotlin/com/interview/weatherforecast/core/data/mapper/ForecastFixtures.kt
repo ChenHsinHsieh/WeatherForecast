@@ -50,7 +50,13 @@ internal fun hourlyDto(
     time: List<String> = hourlyTimes(start, hours),
     weatherCode: List<Int> = List(hours) { 0 },
     temperature: List<Double> = List(hours) { 25.0 },
-) = HourlyDto(time = time, weatherCode = weatherCode, temperature = temperature)
+    isDay: List<Int> = List(hours) { 1 },
+) = HourlyDto(
+    time = time,
+    weatherCode = weatherCode,
+    temperature = temperature,
+    isDay = isDay,
+)
 
 internal fun hourlyTimes(start: LocalDateTime, hours: Int): List<String> =
     List(hours) { start.plusHours(it.toLong()).toString() }

@@ -108,3 +108,9 @@ The review also flagged, and the repo's own spec overrides, that `WeatherReposit
 Spec §5 prescribes both verbatim; changing either needs a spec amendment, not a unilateral edit.
 
 No tests, as the ticket directs.
+
+### Amendment (2026-08-10, from ticket 06)
+
+`HourlyForecast` gains `val isDay: Boolean` — the provider's own answer for that hour. Detail's hour
+cells need a day/night icon, and inferring it from the hour number is wrong outside the tropics.
+Spec §5 and decision 30 updated.

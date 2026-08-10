@@ -87,10 +87,13 @@ class DetailViewModel(
         )
     }
 
-    /** The label comes from the city-local timestamp in the response, never from the device clock. */
+    /**
+     * Both the label and the day/night icon come from the response: the timestamp is city-local,
+     * and `isDay` is the provider's own answer rather than a window of the clock.
+     */
     private fun hourCell(hour: HourlyForecast) = HourCellUi(
         label = dateFormatter.hourLabel(hour.time),
-        iconRes = drawables.icon(hour.condition, isDay = true),
+        iconRes = drawables.icon(hour.condition, hour.isDay),
         temperature = text.temperature(hour.temperature),
     )
 

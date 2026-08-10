@@ -114,6 +114,35 @@ class DetailViewModelTest {
         assertEquals(1, weatherRepository.detailedForecastCalls.size)
     }
 
+    /** The night hours must wear the night icon; the provider decides which they are. */
+    @Test
+    fun `hourly cells follow the forecast's own day and night flag`() = runTest {
+        weatherRepository.detailedForecasts = { Result.success(detailedForecast()) }
+        val viewModel = loadedViewModel()
+
+        viewModel.state.test {
+            val content = expectMostRecentItem().content as DetailContent.Content
+
+            assertEquals(List(4) { DAY_ICON } + List(20) { NIGHT_ICON },
+                content.hours.map { it.iconRes })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** A day row summarises a whole day, so it wears the daytime icon by convention. */
+    @Test
+    fun `day rows always use the daytime icon`() = runTest {
+        weatherRepository.detailedForecasts = { Result.success(detailedForecast()) }
+        val viewModel = loadedViewModel()
+
+        viewModel.state.test {
+            val content = expectMostRecentItem().content as DetailContent.Content
+
+            assertEquals(List(7) { DAY_ICON }, content.days.map { it.iconRes })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     @Test
     fun `a failed fetch reports a failure`() = runTest {
         weatherRepository.detailedForecasts = { Result.failure(WeatherError.Network) }

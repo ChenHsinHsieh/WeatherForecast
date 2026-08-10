@@ -32,11 +32,13 @@ internal fun detailedForecast(): DetailedForecast = DetailedForecast(
         isDay = true,
         time = FIRST_HOUR,
     ),
+    // Starting at 15:00, the first four hours are daylight and the rest of the run is night.
     hourly = List(24) { index ->
         HourlyForecast(
             time = FIRST_HOUR.plusHours(index.toLong()),
             condition = WeatherCondition.CLEAR,
             temperature = 28.0,
+            isDay = index < 4,
         )
     },
     daily = List(7) { index ->

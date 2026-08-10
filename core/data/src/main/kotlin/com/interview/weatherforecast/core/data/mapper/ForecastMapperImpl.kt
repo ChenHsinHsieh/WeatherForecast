@@ -60,12 +60,13 @@ internal class ForecastMapperImpl(
 
     private fun HourlyDto?.toHourlyForecasts(anchor: LocalDateTime): List<HourlyForecast> {
         if (this == null) return emptyList()
-        val size = minOf(time.size, weatherCode.size, temperature.size)
+        val size = minOf(time.size, weatherCode.size, temperature.size, isDay.size)
         return List(size) { index ->
             HourlyForecast(
                 time = LocalDateTime.parse(time[index]),
                 condition = weatherCodeMapper.map(weatherCode[index]),
                 temperature = temperature[index],
+                isDay = isDay[index] == 1,
             )
         }.dropWhile { it.time < anchor }.take(HOURS_AHEAD)
     }

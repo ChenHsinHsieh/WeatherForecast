@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 
 private const val CURRENT_FIELDS = "temperature_2m,weather_code,is_day"
 private const val DAILY_FIELDS = "weather_code,temperature_2m_max,temperature_2m_min"
-private const val HOURLY_FIELDS = "weather_code,temperature_2m"
+private const val HOURLY_FIELDS = "weather_code,temperature_2m,is_day"
 
 /** Without `auto` the daily dates come back in UTC and an Auckland morning shows the wrong today. */
 private const val TIMEZONE_AUTO = "auto"

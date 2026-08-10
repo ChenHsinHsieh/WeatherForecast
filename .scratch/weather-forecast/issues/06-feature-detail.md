@@ -98,13 +98,20 @@ only — otherwise a configuration change would re-fetch over an already-loaded 
 is in the reducer, not the UI, matching how Search deduplicates `CardBecameVisible`. See spec
 decisions 28 and 29.
 
-### Hourly icons always use the daytime variant
+### Resolved: hourly icons follow the provider's own `is_day`
 
-`HourCellUi.iconRes` is built with `drawables.icon(hour.condition, isDay = true)`, so an hour at
-03:00 wears a daytime icon. `HourlyForecast` (`:core:domain`, ticket 02) carries no `isDay`, and
-neither does the `hourly` block of the Open-Meteo response as currently requested — `is_day` is
-asked for under `current` alone (spec section 4). `:features:search` has the same gap on its daily
-cells and documents it the same way.
+`HourCellUi.iconRes` was originally built with `drawables.icon(hour.condition, isDay = true)`, so an
+hour at 03:00 wore a daytime icon.
 
-Fixing it properly means adding `is_day` to the `hourly` parameter list, to `ForecastResponse`, to
-`HourlyForecast` and to `ForecastMapperImpl` — tickets 02 and 03, not this one. Left as is.
+Deriving it from the timestamp was rejected: daylight is not a fixed window of the hour number, so
+any `06:00..18:00` rule is wrong for most of the year outside the tropics and wrong all year above
+the Arctic Circle — and spec section 4 already says daylight is the provider's answer, not something
+to compute from a clock.
+
+`is_day` turned out to be available as an **hourly** column, verified against the official docs on
+2026-08-10. It is now requested, carried through `HourlyDto` → `HourlyForecast` → `HourCellUi`, and
+the mapper collapses it with the other columns. See spec decision 30; tickets 02 and 03 carry the
+amendment.
+
+This does **not** apply to the daily rows in either screen: a row summarising a whole day wears the
+daytime icon by convention, and `:features:search` is correct as it stands.

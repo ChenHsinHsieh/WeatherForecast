@@ -147,7 +147,7 @@ single `OkHttpClient`**.
 | Caller | Parameters |
 |---|---|
 | Search card | `latitude`, `longitude`, `current=temperature_2m,weather_code,is_day`, `daily=weather_code,temperature_2m_max,temperature_2m_min`, `timezone=auto`, `forecast_days=7` |
-| Detail | the same, plus `hourly=weather_code,temperature_2m` and `forecast_hours=24` |
+| Detail | the same, plus `hourly=weather_code,temperature_2m,is_day` and `forecast_hours=24` |
 
 `timezone=auto` is mandatory. Without it the daily dates come back in UTC and a city in Auckland
 shows the wrong day as today.
@@ -194,8 +194,13 @@ different jobs:
   daylight-saving change neither repeats nor skips an hour. Asking the zone to re-derive the offset
   per hour moves every hour past the change by one.
 
-`current.is_day` is `1` for day and `0` for night, decided by the provider. There is no need to
-compute daylight from a clock.
+`is_day` is `1` for day and `0` for night, decided by the provider. It is available **both under
+`current` and as an hourly column** ("1 if the current time step has daylight, 0 at night" —
+verified against the official docs on 2026-08-10), and the Detail request asks for both. There is
+never any need to compute daylight from a clock: daylight is not a fixed window of the hour number,
+and any `06:00..18:00` rule is wrong for most of the year outside the tropics and wrong all year
+above the Arctic Circle. `daily=sunrise,sunset` would also answer the question, but it costs more
+payload and hand-written boundary comparisons the provider has already done.
 
 ### Errors
 
@@ -264,6 +269,7 @@ data class HourlyForecast(
     val time: LocalDateTime,        // local to the city
     val condition: WeatherCondition,
     val temperature: Double,
+    val isDay: Boolean,             // the provider's answer for this hour
 )
 
 // Search cards
@@ -677,9 +683,9 @@ the same way, and MockK is deliberately absent.
 
 | Location | Coverage |
 |---|---|
-| `:core:data` | **Mappers**: parallel arrays collapsing to the shortest column; the hourly front cut; `take(24)`; WMO → nine conditions including the `UNKNOWN` fallback; a geocoding response with no `results` key; zone-name parse failure falling back to the offset |
+| `:core:data` | **Mappers**: parallel arrays collapsing to the shortest column, `is_day` included; the hourly front cut; `take(24)`; `is_day` mapping 1 → day and 0 → night; WMO → nine conditions including the `UNKNOWN` fallback; a geocoding response with no `results` key; zone-name parse failure falling back to the offset |
 | `:features:search` | `SearchViewModel`: the card state machine, `CardBecameVisible` deduplication, debounce cancelling the previous query, blank queries, the three permission branches, the current-location flow |
-| `:features:detail` | `DetailViewModel`: `Loading` → `Content` / `Failed`, and Retry |
+| `:features:detail` | `DetailViewModel`: `Init` → `Loading` → `Content` / `Failed`, Retry, the guard that keeps a repeated `Load` from re-fetching, and hourly cells following the forecast's own `isDay` |
 
 Tools: JUnit4, `kotlinx-coroutines-test`, Turbine. A `StateFlow` replays its current value and emits
 intermediate states, so terminal state is always asserted with **`expectMostRecentItem()`**; effects
@@ -759,6 +765,8 @@ Each entry records what was chosen and what it beat.
 
 | 28 | Detail gains a `DetailContent.Init` state, and the screen fires `Load` from the stateful overload | The original `init { onIntent(Load) }` could not work: with `content = Loading` as the initial state, `Load` reduced to an unchanged state, and `FsmViewModel` drops those without firing `onTransition`, so the first fetch never ran. `Init` makes `Init → Loading` a real transition, so the load goes through the intent path like every other one. Rejected: fetching straight from the ViewModel's `init` (works, but leaves `Load` dead code and puts the one un-intent-driven side effect in the feature); putting the `LaunchedEffect` in the stateless `DetailScreen(uiState, …)` branch for `Init` (the stateless composable is meant to be pure presentation, and a `@Preview` would fire the intent). Consequence: `Load` must be guarded to leave `Init` only, or `LaunchedEffect(viewModel)` re-fetches after every configuration change — the guard lives in the reducer, not the UI, matching how `CardBecameVisible` is deduplicated in Search |
 | 29 | `Init` and `Loading` render a shimmer skeleton rather than a spinner | Matches decision 27's reasoning on the Search card: the screen's shape is known before its data is, so drawing that shape beats a centred spinner and stops the layout jumping when the forecast lands. `LoadingIndicator` is consequently used by Search alone |
+
+| 30 | `is_day` is requested per hour, not inferred from the hour number | The Detail hour cells originally wore the daytime icon unconditionally, because `HourlyForecast` carried no daylight flag — 03:00 drew a sun. Rejected: deriving it from the timestamp (`hour in 6..17`), which is wrong for most of the year outside the tropics and all year above the Arctic Circle, and which re-derives from a clock exactly what §4 says the provider already answers; and `daily=sunrise,sunset` (more payload, plus a hand-written boundary comparison). The column rides the existing parallel-array machinery, so the shortest-column collapse and the front cut cover it unchanged. Note this does **not** apply to the *daily* rows in either screen: a row summarising a whole day wears the daytime icon by convention, and there is no night to pick |
 
 ### One correction
 

@@ -106,6 +106,31 @@ class ForecastMapperTest {
         assertTrue(hourly.isEmpty())
     }
 
+    /** Daylight is the provider's answer per hour, so 1 and 0 must survive the mapping intact. */
+    @Test
+    fun `the hourly is-day column maps one to day and zero to night`() {
+        val anchor = LocalDateTime.of(2026, 8, 9, 14, 0)
+        val response = forecastResponse(
+            hourly = hourlyDto(start = anchor, hours = 4, isDay = listOf(1, 1, 0, 0)),
+        )
+
+        val hourly = mapper.toDetailedForecast(response).hourly
+
+        assertEquals(listOf(true, true, false, false), hourly.map { it.isDay })
+    }
+
+    @Test
+    fun `a short is-day column collapses the result to the shortest`() {
+        val anchor = LocalDateTime.of(2026, 8, 9, 14, 0)
+        val response = forecastResponse(
+            hourly = hourlyDto(start = anchor, hours = 10, isDay = List(6) { 1 }),
+        )
+
+        val hourly = mapper.toDetailedForecast(response).hourly
+
+        assertEquals(6, hourly.size)
+    }
+
     @Test
     fun `a zone name that parses is kept`() {
         val zone = mapper.toCityForecast(forecastResponse(timezone = "Asia/Tokyo")).zone

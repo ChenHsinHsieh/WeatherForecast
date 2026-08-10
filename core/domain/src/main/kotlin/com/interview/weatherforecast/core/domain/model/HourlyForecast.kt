@@ -7,4 +7,6 @@ data class HourlyForecast(
     val time: LocalDateTime,
     val condition: WeatherCondition,
     val temperature: Double,
+    /** Decided by the provider for this hour, never computed from a clock. */
+    val isDay: Boolean,
 )

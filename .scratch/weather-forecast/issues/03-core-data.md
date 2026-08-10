@@ -137,3 +137,11 @@ back as `NetworkContractTest`.
 response without it fails to decode and surfaces as `WeatherError.Unknown`. That is safe while every
 request sends `timezone=auto` (§4 calls it mandatory); a caller that ever drops it turns a
 missing-label problem into a failed screen.
+
+### Amendment (2026-08-10, from ticket 06)
+
+The Detail request's `hourly` list gains `is_day`, verified as a supported hourly column against the
+official docs on 2026-08-10 ("1 if the current time step has daylight, 0 at night"). `HourlyDto`
+gains the matching `is_day` column and `ForecastMapperImpl` maps `1` to true, collapsing it with the
+other columns in the same `minOf`. Two `ForecastMapperTest` cases cover it: the 1/0 mapping and a
+short `is_day` column shortening the result. Spec §4, §5, §11 and decision 30 updated.
