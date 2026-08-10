@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      The stateful screen asks for this the moment it is entered. Only the app module declares it
+      for real; a library's instrumented tests build their own APK, so `GrantPermissionRule` has
+      nothing to grant unless the test manifest asks for it too.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+</manifest>

@@ -26,6 +26,13 @@ class AndroidFeatureConventionPlugin : Plugin<Project> {
             add("testImplementation", library("junit"))
             add("testImplementation", library("kotlinx-coroutines-test"))
             add("testImplementation", library("turbine"))
+
+            // An instrumented screen test drives the real ViewModel over the same fakes the unit
+            // tests use, so it needs the repository doubles and a Koin graph to hand them through.
+            add("androidTestImplementation", project(":core:testing"))
+            add("androidTestImplementation", library("androidx-test-rules"))
+            add("androidTestImplementation", platform(library("koin-bom")))
+            add("androidTestImplementation", library("koin-core"))
         }
     }
 }

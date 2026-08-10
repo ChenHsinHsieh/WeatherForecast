@@ -19,5 +19,6 @@ internal fun Project.configureJdkToolchain() {
 internal fun Project.configureAndroid(extension: CommonExtension) {
     extension.compileSdk = COMPILE_SDK
     extension.defaultConfig.minSdk = MIN_SDK
+    extension.defaultConfig.testInstrumentationRunner = INSTRUMENTATION_RUNNER
     configureJdkToolchain()
 }
