@@ -13,9 +13,13 @@ import com.interview.weatherforecast.core.domain.usecase.SearchCitiesUseCase
 import com.interview.weatherforecast.core.ui.provider.FlagUrlProvider
 import com.interview.weatherforecast.core.ui.provider.WeatherDrawableProvider
 import com.interview.weatherforecast.feature.search.text.SearchTextProvider
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 /** Long enough to swallow a burst of typing, short enough that the list still feels live. */
 private const val SEARCH_DEBOUNCE_MILLIS = 400L
@@ -32,7 +36,8 @@ class SearchViewModel(
     private val dateFormatter: DateFormatter,
 ) : FsmViewModel<SearchUiState, SearchEffect, SearchIntent>(SearchUiState()) {
 
-    private var searchJob: Job? = null
+    private val searchJob = SupervisorJob(parent = viewModelScope.coroutineContext.job)
+    private val searchScope: CoroutineScope = viewModelScope + searchJob
 
     override fun reduce(currentState: SearchUiState, intent: SearchIntent): SearchUiState =
         when (intent) {
@@ -156,11 +161,10 @@ class SearchViewModel(
         }
     }
 
-    /** Cancelling the previous job is the debounce: only the last keystroke survives the delay. */
     private fun restartSearch(query: String) {
-        searchJob?.cancel()
+        searchJob.cancelChildren()
         if (query.isBlank()) return
-        searchJob = viewModelScope.launch {
+        searchScope.launch {
             delay(SEARCH_DEBOUNCE_MILLIS)
             searchCities(query).fold(
                 onSuccess = { onIntent(SearchIntent.SearchSucceeded(it)) },
@@ -173,7 +177,7 @@ class SearchViewModel(
     private fun fetchForecast(state: SearchUiState, cityId: Long) {
         val card = state.cardOrNull(cityId)
         if (card !is CityCardUi.Loading) return
-        viewModelScope.launch {
+        searchScope.launch {
             getCityForecast(card.city).fold(
                 onSuccess = { onIntent(SearchIntent.ForecastLoaded(cityId, it)) },
                 onFailure = { onIntent(SearchIntent.ForecastFailed(cityId, it)) },
