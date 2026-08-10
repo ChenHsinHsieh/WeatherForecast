@@ -1,0 +1,71 @@
+# The write half of the cache flow: `main` produces, pull requests consume.
+# Nothing here gates a merge — the job exists purely so the next pull request starts warm.
+name: Update Cache
+
+on:
+  push:
+    branches: [ main ]
+
+# A newer commit on `main` makes an in-flight warm-up obsolete, so let it supersede.
+concurrency:
+  group: update-cache
+  cancel-in-progress: true
+
+env:
+  # One entry, rewritten on every push. `unit-test.yml` reads this exact name.
+  CACHE_KEY: gradle-main
+
+jobs:
+  update-cache:
+    name: Build and store the Gradle cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    permissions:
+      contents: read
+      # Deleting the previous entry is an Actions write, and the default token is read-only.
+      actions: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # Matches the toolchain in `build-logic` (JDK 17), so Gradle never has to provision its own.
+          java-version: 17
+
+      # Seeding from the entry this run is about to replace is what keeps the warm-up cheap:
+      # only the modules that actually changed get recompiled.
+      - name: Restore the current cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            build-cache
+          key: ${{ env.CACHE_KEY }}
+
+      # Running the same tasks the pull-request job runs is what makes the cache useful: task outputs
+      # only get reused when the requested task is the one that was cached.
+      - name: Warm the cache
+        run: ./gradlew test
+
+      # GitHub cache keys are write-once — saving over a live key is silently skipped, which would
+      # freeze the cache at whatever the first push produced. Deleting is the only way to rewrite one.
+      # It happens here rather than up front so the window where no cache exists is the upload, not
+      # the whole build. `|| true` covers the first ever run, where there is nothing to delete.
+      - name: Drop the superseded entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh cache delete "$CACHE_KEY" --repo "$GITHUB_REPOSITORY" || true
+
+      - name: Save the cache
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            build-cache
+          key: ${{ env.CACHE_KEY }}

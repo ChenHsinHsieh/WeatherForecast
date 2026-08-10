@@ -1,0 +1,54 @@
+# The read half of the cache flow: restore what `main` published, never write back.
+# A pull request's cache is throwaway, and writing one per branch would just evict `main`'s.
+name: Unit Test
+
+on:
+  pull_request:
+    branches: [ main ]
+
+# Only the newest push to a branch is worth testing.
+concurrency:
+  group: unit-test-${{ github.head_ref }}
+  cancel-in-progress: true
+
+env:
+  # The single entry `update-cache.yml` maintains. This workflow only ever triggers against `main`,
+  # so an exact match is all that is needed — there is no second branch to fall back from.
+  CACHE_KEY: gradle-main
+
+jobs:
+  unit-test:
+    name: Run unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # `restore` without a matching `save` is this workflow's equivalent of `policy: pull`.
+      - name: Restore the Gradle cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            build-cache
+          key: ${{ env.CACHE_KEY }}
+
+      - name: Run unit tests
+        run: ./gradlew test
+
+      # Gradle prints only the failure summary; the HTML report is what says which assertion broke.
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports
+          path: '**/build/reports/tests/'
+          retention-days: 7
