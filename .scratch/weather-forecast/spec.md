@@ -607,10 +607,11 @@ data class DetailUiState(
     val content: DetailContent,
 ) : FsmState
 
-@Immutable
 sealed interface DetailContent {
+    data object Init : DetailContent               // entered, nothing asked for yet
     data object Loading : DetailContent
     data class Failed(val message: String) : DetailContent
+    @Immutable
     data class Content(
         val temperature: String,
         val conditionText: String,
@@ -628,12 +629,23 @@ data class HourCellUi(val label: String, @DrawableRes val iconRes: Int, val temp
 data class DayRowUi(val label: String, @DrawableRes val iconRes: Int, val low: String, val high: String)
 ```
 
-The city header (name, subtitle, flag) renders during `Loading` — that data arrived with the
-navigation argument.
+`@Immutable` sits on `Content`, the one branch holding a `List`, rather than on the sealed parent —
+the same placement decision 27 settled for `CityCardUi`.
+
+The city header (name, subtitle, flag) renders during `Init` and `Loading` — that data arrived with
+the navigation argument.
 
 ### Behaviour
 
-- `init { onIntent(Load) }` → `Loading` → `GetDetailedForecastUseCase`
+- The screen fires `Load` on entry: `LaunchedEffect(viewModel)` in the **stateful** `DetailScreen`
+  overload. The stateless `DetailScreen(uiState, …)` stays pure presentation and never launches an
+  effect — see decision 28
+- `Init` → `Load` → `Loading` → `GetDetailedForecastUseCase` → `Content` / `Failed`
+- **`Load` may only leave `Init`.** From any other state the reducer returns the state unchanged,
+  which is a free no-op that never reaches `onTransition`. That is what stops a configuration change
+  re-fetching over an already-loaded ViewModel. `Retry` is the intent that reloads from anywhere
+- `Init` and `Loading` both render a **shimmer skeleton** — hero, temperature block, an hour row and
+  seven day rows — using `Modifier.shimmerEffect()` from `:core:ui`, not a spinner
 - On failure, a full-screen error state (`ic_offline`, a message, a Retry button); `Retry` re-runs
 - **No pull-to-refresh and no local clock**
 
@@ -744,6 +756,9 @@ Each entry records what was chosen and what it beat.
 | 26 | `:core:ui` depends on `:core:domain` | `WeatherDrawableProvider` is declared in terms of `WeatherCondition` (§7), which the table above originally forbade — the table was drawn before that interface existed. The dependency is inward, `implementation`, and onto a zero-dependency pure-Kotlin module, so it costs nothing; the rule worth keeping is that domain knows nothing of UI, and that one holds. Rejected: a parallel `WeatherDrawableType` enum in `:core:ui` (the `WeatherCondition` → `WeatherDrawableType` mapping can only live where both are visible, i.e. duplicated in both features); splitting the artwork into its own module (every consumer — both features *and* `:app`, which needs `uiModule` for DI — would take both halves, so the boundary would be bookkeeping, and §20 already rules against structure for the diagram's sake); declaring the interface in `:core:domain` (the implementation still needs `R`, so `:core:ui → :core:domain` survives, and domain starts handing out Android resource ids); the same with the implementation in `:core:data` (trades one legal inward edge for a sideways `:core:data → :core:ui` between two outer rings, and files artwork naming under the Retrofit module) |
 
 | 27 | The card's chrome is hoisted onto `CityCardUi` itself, and a loading card shimmers | Every state now carries `flagUrl`, `subtitle` and `backgroundRes`, which the ViewModel can fill from the `City` alone — none of them waits on the forecast. So a card that has not loaded draws the real card (name, flag, subtitle, background) with only the weather block shimmering, instead of the grey box with a centred spinner it drew before. The forecast supplies just the condition-dependent parts, so arrival changes the background and fills the weather block rather than replacing the whole card. Rejected: keeping the chrome only on `Loaded` (the unloaded card had nothing to show but a name, and the list visibly re-laid-out as each card landed) and a `CardChrome` value type shared by the four branches (one more type for four fields the interface already names). Consequence: `@Immutable` moves off the `CityCardUi` and `CurrentLocationUi` interfaces onto the `Loaded` branches, which are the ones holding a `List`; and `LoadingIndicator` is no longer used by a card, only by the screen's `Searching` state |
+
+| 28 | Detail gains a `DetailContent.Init` state, and the screen fires `Load` from the stateful overload | The original `init { onIntent(Load) }` could not work: with `content = Loading` as the initial state, `Load` reduced to an unchanged state, and `FsmViewModel` drops those without firing `onTransition`, so the first fetch never ran. `Init` makes `Init → Loading` a real transition, so the load goes through the intent path like every other one. Rejected: fetching straight from the ViewModel's `init` (works, but leaves `Load` dead code and puts the one un-intent-driven side effect in the feature); putting the `LaunchedEffect` in the stateless `DetailScreen(uiState, …)` branch for `Init` (the stateless composable is meant to be pure presentation, and a `@Preview` would fire the intent). Consequence: `Load` must be guarded to leave `Init` only, or `LaunchedEffect(viewModel)` re-fetches after every configuration change — the guard lives in the reducer, not the UI, matching how `CardBecameVisible` is deduplicated in Search |
+| 29 | `Init` and `Loading` render a shimmer skeleton rather than a spinner | Matches decision 27's reasoning on the Search card: the screen's shape is known before its data is, so drawing that shape beats a centred spinner and stops the layout jumping when the forecast lands. `LoadingIndicator` is consequently used by Search alone |
 
 ### One correction
 
