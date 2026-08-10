@@ -2,6 +2,7 @@
 <resources>
     <string name="search_title">Weather</string>
     <string name="search_hint">Search for a city</string>
+    <string name="search_clear_query">Clear search</string>
     <string name="search_current_location">Current Location</string>
     <string name="search_request_location_permission">Request Location Permission</string>
     <string name="search_request_current_location">Request Current Location</string>

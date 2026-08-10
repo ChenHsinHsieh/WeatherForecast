@@ -14,6 +14,9 @@ interface SearchTextProvider {
     /** "Search for a city". */
     val searchHint: String
 
+    /** The content description of the search field's clear button. */
+    val clearQuery: String
+
     /** "Current Location". */
     val currentLocation: String
 

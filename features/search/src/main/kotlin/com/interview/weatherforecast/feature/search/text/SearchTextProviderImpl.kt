@@ -13,6 +13,8 @@ class SearchTextProviderImpl(private val context: Context) : SearchTextProvider 
 
     override val searchHint: String get() = context.getString(R.string.search_hint)
 
+    override val clearQuery: String get() = context.getString(R.string.search_clear_query)
+
     override val currentLocation: String
         get() = context.getString(R.string.search_current_location)
 

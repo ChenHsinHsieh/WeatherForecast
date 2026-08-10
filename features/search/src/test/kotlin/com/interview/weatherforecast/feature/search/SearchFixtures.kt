@@ -67,6 +67,7 @@ internal fun cityForecast(): CityForecast = CityForecast(
 internal class FakeSearchTextProvider : SearchTextProvider {
     override val title = "title"
     override val searchHint = "hint"
+    override val clearQuery = "clear-query"
     override val currentLocation = "current-location"
     override val requestLocationPermission = "request-location-permission"
     override val requestCurrentLocation = "request-current-location"

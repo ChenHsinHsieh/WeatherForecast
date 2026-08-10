@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
@@ -161,6 +164,17 @@ internal fun SearchScreen(
             onValueChange = { query -> onIntent(SearchIntent.QueryChanged(query)) },
             placeholder = { Text(text = text.searchHint) },
             singleLine = true,
+            // An empty query has nothing to clear, and the button leaves with the text it cleared.
+            trailingIcon = {
+                if (uiState.query.isNotEmpty()) {
+                    IconButton(onClick = { onIntent(SearchIntent.QueryChanged("")) }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = text.clearQuery,
+                        )
+                    }
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(Dimen.spaceM),
@@ -286,6 +300,7 @@ fun SearchScreenPreview() {
 private class PreviewSearchTextProvider : SearchTextProvider {
     override val title = "Weather"
     override val searchHint = "Search for a city"
+    override val clearQuery = "Clear search"
     override val currentLocation = "Current Location"
     override val requestLocationPermission = "Request Location Permission"
     override val requestCurrentLocation = "Request Current Location"
