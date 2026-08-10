@@ -164,10 +164,11 @@ The card was then reworked, and `spec.md` revised to match — decisions **31** 
 
 ### Three findings left unactioned, because the spec decides them
 
-1. **No timeout on the fix** (spec: "**No timeout**"). `getCurrentLocation` sets no duration limit,
-   and `Locating` ignores taps, so a fix that never lands leaves the card spinning with no way out
-   but restarting the process. `CurrentLocationRequest.Builder().setDurationMillis(...)` would let it
-   fall to `Failed` and be retried.
+1. ~~**No timeout on the fix**~~ — **actioned, see below.** (spec: "**No timeout**").
+   `getCurrentLocation` sets no duration limit, and `Locating` ignores taps, so a fix that never
+   lands leaves the card spinning with no way out but restarting the process.
+   `CurrentLocationRequest.Builder().setDurationMillis(...)` would let it fall to `Failed` and be
+   retried.
 2. **A dismissed *first* permission dialog reads as permanently denied.** The spec gives the
    expression verbatim; `shouldShowRequestPermissionRationale` returns `false` both before the first
    ask and after the last, so dismissing the dialog with Back — rather than choosing Deny — jumps the
@@ -193,3 +194,22 @@ reducer, not the screen. A tap is deliberate and still leaves `Init`, `Idle` or 
 
 Two tests hold it down: re-entering after a decline emits nothing, and a tap from that same state
 still asks.
+
+### The system location setting, handled afterwards — decision **34**
+
+Granting the permission is not the same as the device being able to find you, and the card treated
+it as if it were. With the system location setting off, `getCurrentLocation` does not throw and does
+not fail — it reports the same empty result as a fix that was merely unlucky. Combined with the
+spec's "no timeout" that meant the commonest reason for no fix produced an unbounded spinner.
+
+`LocationProviderImpl` now takes a `SettingsClient` and asks `checkLocationSettings` before
+attempting a fix; failure — a setting the user could turn on, or a capability this device does not
+have — resolves to `LocationUnavailable` without waiting. Finding 1 above is closed at the same
+time: the fix carries `setDurationMillis(10_000)`, so one that never lands drops the card to
+`Failed`, where a tap retries.
+
+What this deliberately does *not* do is offer to fix it. `checkLocationSettings` fails with a
+`ResolvableApiException` carrying the system "turn on location" dialog, and showing it is the right
+UX — but it needs an `Activity`, an `IntentSender` effect and a result contract, and it wants a
+`WeatherError.LocationDisabled` to render against. That is the next ticket, not this fix. Until then
+a user with location switched off sees the generic failure and a tap that cannot succeed.

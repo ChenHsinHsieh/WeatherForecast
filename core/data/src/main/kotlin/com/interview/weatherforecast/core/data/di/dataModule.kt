@@ -56,6 +56,7 @@ val dataModule = module {
     singleOf(::CityRepositoryImpl) bind CityRepository::class
 
     single { LocationServices.getFusedLocationProviderClient(androidContext()) }
+    single { LocationServices.getSettingsClient(androidContext()) }
     singleOf(::LocationTextProviderImpl) bind LocationTextProvider::class
     singleOf(::LocationProviderImpl) bind LocationProvider::class
     singleOf(::ReverseGeocoderImpl) bind ReverseGeocoder::class
