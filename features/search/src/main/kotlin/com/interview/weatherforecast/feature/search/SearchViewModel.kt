@@ -8,6 +8,7 @@ import com.interview.weatherforecast.core.domain.model.CityForecast
 import com.interview.weatherforecast.core.domain.model.DailyForecast
 import com.interview.weatherforecast.core.domain.model.WeatherCondition
 import com.interview.weatherforecast.core.domain.usecase.GetCityForecastUseCase
+import com.interview.weatherforecast.core.domain.usecase.GetCurrentLocationForecastUseCase
 import com.interview.weatherforecast.core.domain.usecase.SearchCitiesUseCase
 import com.interview.weatherforecast.core.ui.provider.FlagUrlProvider
 import com.interview.weatherforecast.core.ui.provider.WeatherDrawableProvider
@@ -24,6 +25,7 @@ private const val SUBTITLE_SEPARATOR = ", "
 class SearchViewModel(
     private val searchCities: SearchCitiesUseCase,
     private val getCityForecast: GetCityForecastUseCase,
+    private val getCurrentLocationForecast: GetCurrentLocationForecastUseCase,
     private val text: SearchTextProvider,
     private val drawables: WeatherDrawableProvider,
     private val flagUrls: FlagUrlProvider,
@@ -73,12 +75,51 @@ class SearchViewModel(
                 failedCard(card.city, text.errorMessage(intent.error))
             }
 
-            // The Current Location card's own machine lands with the current-location ticket.
-            is SearchIntent.CurrentLocationClicked,
-            is SearchIntent.PermissionResult,
-            is SearchIntent.CurrentLocationLoaded,
-            is SearchIntent.CurrentLocationFailed,
-            -> currentState
+            // Entering may leave `Init` and nothing else. That guard is what stops a rotation or a
+            // trip back from Detail re-asking someone who has already declined, and it lives here
+            // rather than in the screen for the same reason `Load` is guarded in Detail's reducer.
+            is SearchIntent.CurrentLocationEntered -> when (currentState.currentLocationUi) {
+                is CurrentLocationUi.Init -> currentState.requestingPermission()
+                else -> currentState
+            }
+
+            // A tap is deliberate, so it is honoured from any state the user can be looking at.
+            // `PermanentlyDenied` opens settings from the UI layer, and every other state is
+            // already busy asking, locating or loaded.
+            is SearchIntent.CurrentLocationClicked -> when (currentState.currentLocationUi) {
+                is CurrentLocationUi.Init,
+                is CurrentLocationUi.Idle,
+                is CurrentLocationUi.Failed,
+                -> currentState.requestingPermission()
+
+                else -> currentState
+            }
+
+            is SearchIntent.PermissionResult -> currentState.copy(
+                currentLocationUi = when {
+                    intent.granted -> CurrentLocationUi.Locating(text.findingLocation)
+                    intent.permanentlyDenied -> CurrentLocationUi.PermanentlyDenied(
+                        title = text.requestLocationPermission,
+                        message = text.locationPermissionDenied
+                    )
+                    else -> CurrentLocationUi.Idle(text.requestLocationPermission)
+                },
+            )
+
+            is SearchIntent.CurrentLocationLoaded -> currentState.copy(
+                currentLocationUi = CurrentLocationUi.Loaded(
+                    title = text.currentLocation,
+                    city = intent.city,
+                    card = loadedCard(intent.city, intent.forecast),
+                ),
+            )
+
+            is SearchIntent.CurrentLocationFailed -> currentState.copy(
+                currentLocationUi = CurrentLocationUi.Failed(
+                    title = text.requestCurrentLocation,
+                    message = text.errorMessage(intent.error)
+                ),
+            )
         }
 
     override fun onTransition(from: SearchUiState, to: SearchUiState, intent: SearchIntent) {
@@ -86,7 +127,32 @@ class SearchViewModel(
             is SearchIntent.QueryChanged -> restartSearch(intent.query)
             is SearchIntent.CardBecameVisible -> fetchForecast(to, intent.cityId)
             is SearchIntent.CardClicked -> fetchForecast(to, intent.cityId)
+            is SearchIntent.CurrentLocationEntered -> requestLocationPermission(to)
+            is SearchIntent.CurrentLocationClicked -> requestLocationPermission(to)
+            is SearchIntent.PermissionResult -> locate(to)
             else -> Unit
+        }
+    }
+
+    private fun SearchUiState.requestingPermission() = copy(
+        currentLocationUi = CurrentLocationUi.RequestingPermission(text.requestLocationPermission),
+    )
+
+    private fun requestLocationPermission(state: SearchUiState) {
+        if (state.currentLocationUi !is CurrentLocationUi.RequestingPermission) return
+        viewModelScope.launch { emitEffect(SearchEffect.RequestLocationPermission) }
+    }
+
+    /** Entering [CurrentLocationUi.Locating] is the one and only trigger for a fix. */
+    private fun locate(state: SearchUiState) {
+        if (state.currentLocationUi !is CurrentLocationUi.Locating) return
+        viewModelScope.launch {
+            getCurrentLocationForecast().fold(
+                onSuccess = { (city, forecast) ->
+                    onIntent(SearchIntent.CurrentLocationLoaded(city, forecast))
+                },
+                onFailure = { onIntent(SearchIntent.CurrentLocationFailed(it)) },
+            )
         }
     }
 

@@ -3,6 +3,7 @@ package com.interview.weatherforecast.feature.search
 import com.interview.weatherforecast.core.domain.model.City
 import com.interview.weatherforecast.core.domain.model.CityForecast
 import com.interview.weatherforecast.core.domain.model.CityZone
+import com.interview.weatherforecast.core.domain.model.Coordinates
 import com.interview.weatherforecast.core.domain.model.CurrentWeather
 import com.interview.weatherforecast.core.domain.model.DailyForecast
 import com.interview.weatherforecast.core.domain.model.WeatherCondition
@@ -30,6 +31,18 @@ internal val OSAKA = City(
     longitude = 135.5023,
 )
 
+internal val HERE = Coordinates(latitude = 25.0330, longitude = 121.5654)
+
+internal val TAIPEI = City(
+    id = 3L,
+    name = "Taipei",
+    admin1 = "Taipei",
+    country = "Taiwan",
+    countryCode = "TW",
+    latitude = HERE.latitude,
+    longitude = HERE.longitude,
+)
+
 private val FIRST_DAY = LocalDate.of(2026, 8, 9)
 
 internal fun cityForecast(): CityForecast = CityForecast(
@@ -55,6 +68,10 @@ internal class FakeSearchTextProvider : SearchTextProvider {
     override val title = "title"
     override val searchHint = "hint"
     override val currentLocation = "current-location"
+    override val requestLocationPermission = "request-location-permission"
+    override val requestCurrentLocation = "request-current-location"
+    override val findingLocation = "finding-location"
+    override val locationPermissionDenied = "location-permission-denied"
     override val noResults = "no-results"
     override val today = "today"
     override fun temperature(celsius: Double) = "temperature"

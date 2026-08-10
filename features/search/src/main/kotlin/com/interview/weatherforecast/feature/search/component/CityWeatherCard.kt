@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,12 +46,14 @@ private val FlagHeight = 16.dp
 internal fun CityWeatherCard(
     modifier: Modifier = Modifier,
     card: CityCardUi,
+    rightCornerContent: @Composable ColumnScope.() -> Unit = {},
     onClick: () -> Unit,
 ) {
     when (card) {
         is CityCardUi.Loaded -> LoadedCard(
             modifier = modifier,
             card = card,
+            rightCornerContent = rightCornerContent,
             onClick = onClick,
         )
 
@@ -61,12 +64,14 @@ internal fun CityWeatherCard(
             subtitle = card.subtitle,
             backgroundRes = card.backgroundRes,
             message = card.message,
+            rightCornerContent = rightCornerContent,
             onClick = onClick,
         )
 
         is CityCardUi.Loading -> LoadingCard(
             modifier = modifier,
             card = card,
+            rightCornerContent = rightCornerContent,
             onClick = onClick,
         )
 
@@ -77,6 +82,7 @@ internal fun CityWeatherCard(
             subtitle = card.subtitle,
             backgroundRes = card.backgroundRes,
             message = null,
+            rightCornerContent = rightCornerContent,
             onClick = onClick,
         )
     }
@@ -86,6 +92,7 @@ internal fun CityWeatherCard(
 private fun LoadedCard(
     modifier: Modifier = Modifier,
     card: CityCardUi.Loaded,
+    rightCornerContent: @Composable ColumnScope.() -> Unit,
     onClick: () -> Unit,
 ) {
     CardSurface(modifier = modifier, onClick = onClick) {
@@ -103,6 +110,7 @@ private fun LoadedCard(
                 name = card.city.name,
                 subTitle = card.subtitle,
                 flagUrl = card.flagUrl,
+                rightCornerContent = rightCornerContent,
             )
             CurrentWeather(
                 temperature = card.temperature,
@@ -124,6 +132,7 @@ private fun LoadedCard(
 private fun LoadingCard(
     modifier: Modifier = Modifier,
     card: CityCardUi.Loading,
+    rightCornerContent: @Composable ColumnScope.() -> Unit,
     onClick: () -> Unit,
 ) {
     val shimmerShape = RoundedCornerShape(Dimen.spaceXs)
@@ -142,6 +151,7 @@ private fun LoadingCard(
                 name = card.city.name,
                 subTitle = card.subtitle,
                 flagUrl = card.flagUrl,
+                rightCornerContent = rightCornerContent
             )
 
             Column(
@@ -165,6 +175,7 @@ private fun ErrorCard(
     subtitle: String,
     backgroundRes: Int,
     message: String?,
+    rightCornerContent: @Composable ColumnScope.() -> Unit,
     onClick: () -> Unit,
 ) {
     CardSurface(modifier = modifier, onClick = onClick) {
@@ -182,6 +193,7 @@ private fun ErrorCard(
                 name = name,
                 subTitle = subtitle,
                 flagUrl = flagUrl,
+                rightCornerContent = rightCornerContent,
             )
             if (!message.isNullOrBlank()) {
                 Text(
@@ -218,40 +230,47 @@ private fun CityName(
     modifier: Modifier = Modifier,
     name: String,
     subTitle: String,
-    flagUrl: String?
+    flagUrl: String?,
+    rightCornerContent: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier) {
-        Row(
-            modifier = Modifier,
-            horizontalArrangement = Arrangement.spacedBy(Dimen.spaceS),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                modifier = Modifier.weight(1f, fill = false),
-                text = name,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (flagUrl != null) {
-                AsyncImage(
-                    model = flagUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(width = FlagWidth, height = FlagHeight)
-                        .clip(MaterialTheme.shapes.extraSmall),
+    Row(modifier = modifier) {
+        Column(modifier = Modifier) {
+            Row(
+                modifier = Modifier,
+                horizontalArrangement = Arrangement.spacedBy(Dimen.spaceS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    modifier = Modifier.weight(1f, fill = false),
+                    text = name,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (flagUrl != null) {
+                    AsyncImage(
+                        model = flagUrl,
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(width = FlagWidth, height = FlagHeight)
+                            .clip(MaterialTheme.shapes.extraSmall),
+                    )
+                }
+            }
+            if (subTitle.isNotEmpty()) {
+                Text(
+                    text = subTitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (subTitle.isNotEmpty()) {
-            Text(
-                text = subTitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Spacer(Modifier.weight(1f))
+        Column(modifier = Modifier.align(Alignment.CenterVertically)) {
+            rightCornerContent()
         }
     }
 }

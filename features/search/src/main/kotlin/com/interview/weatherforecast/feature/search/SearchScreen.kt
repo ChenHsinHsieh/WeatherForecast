@@ -1,5 +1,13 @@
 package com.interview.weatherforecast.feature.search
 
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,10 +24,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -47,16 +60,51 @@ fun SearchScreen(
 ) {
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+
+    // The launcher answers `granted` immediately and without UI when the permission is already
+    // held, which is why no separate permission checker exists. A denial with no rationale left to
+    // show is the second one: the system will not ask again.
+    val permissionLauncher = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+        viewModel.onIntent(
+            SearchIntent.PermissionResult(
+                granted = granted,
+                permanentlyDenied = !granted &&
+                    activity?.shouldShowRequestPermissionRationale(LOCATION_PERMISSION) == false,
+            ),
+        )
+    }
+
+    // Settings reports nothing back, so a granted permission would otherwise never reach the state
+    // machine and `PermanentlyDenied` would be terminal. Asking again on the way back delivers it:
+    // the launcher answers `granted` without UI, and a still-denied answer is a free no-op.
+    var returningFromSettings by rememberSaveable { mutableStateOf(false) }
+
+    LifecycleResumeEffect(permissionLauncher) {
+        if (returningFromSettings) {
+            returningFromSettings = false
+            permissionLauncher.launch(LOCATION_PERMISSION)
+        }
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(viewModel, lifecycle) {
         viewModel.effect.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED).collect { effect ->
             when (effect) {
-                // Both belong to the current location card, which arrives with its own ticket.
-                SearchEffect.RequestLocationPermission,
-                SearchEffect.OpenAppSettings,
-                -> Unit
+                SearchEffect.RequestLocationPermission ->
+                    permissionLauncher.launch(LOCATION_PERMISSION)
+
+                SearchEffect.OpenAppSettings -> context.openAppSettings()
             }
         }
+    }
+
+    // Fired on every entry, including a rotation or a return from Detail. Whether an entry counts
+    // is the reducer's call, not this effect's: it may leave `Init` alone, so someone who has
+    // already declined is not asked again.
+    LaunchedEffect(viewModel) {
+        viewModel.onIntent(SearchIntent.CurrentLocationEntered)
     }
 
     SearchScreen(
@@ -65,6 +113,22 @@ fun SearchScreen(
         text = text,
         onIntent = viewModel::onIntent,
         onCityClick = onCityClick,
+        onOpenAppSettings = {
+            returningFromSettings = true
+            context.openAppSettings()
+        },
+    )
+}
+
+private const val LOCATION_PERMISSION = Manifest.permission.ACCESS_COARSE_LOCATION
+
+/** Where a permanently denied card sends the user; the app can no longer ask for itself. */
+private fun Context.openAppSettings() {
+    startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 }
 
@@ -75,6 +139,7 @@ internal fun SearchScreen(
     text: SearchTextProvider,
     onIntent: (SearchIntent) -> Unit,
     onCityClick: (City) -> Unit,
+    onOpenAppSettings: () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -109,9 +174,17 @@ internal fun SearchScreen(
             verticalArrangement = Arrangement.spacedBy(Dimen.spaceM),
         ) {
             item(key = CURRENT_LOCATION_KEY) {
+                val currentLocationUi = uiState.currentLocationUi
                 CurrentLocationCard(
-                    title = text.currentLocation,
-                    onClick = { onIntent(SearchIntent.CurrentLocationClicked) },
+                    state = currentLocationUi,
+                    onClick = {
+                        when (currentLocationUi) {
+                            // The app has spent its two asks, so the card sends the user out.
+                            is CurrentLocationUi.PermanentlyDenied -> onOpenAppSettings()
+                            is CurrentLocationUi.Loaded -> onCityClick(currentLocationUi.city)
+                            else -> onIntent(SearchIntent.CurrentLocationClicked)
+                        }
+                    },
                 )
             }
             results(uiState = uiState, text = text, onIntent = onIntent, onCityClick = onCityClick)
@@ -205,6 +278,7 @@ fun SearchScreenPreview() {
             text = PreviewSearchTextProvider(),
             onIntent = {},
             onCityClick = {},
+            onOpenAppSettings = {},
         )
     }
 }
@@ -213,6 +287,10 @@ private class PreviewSearchTextProvider : SearchTextProvider {
     override val title = "Weather"
     override val searchHint = "Search for a city"
     override val currentLocation = "Current Location"
+    override val requestLocationPermission = "Request Location Permission"
+    override val requestCurrentLocation = "Request Current Location"
+    override val findingLocation = "Locating..."
+    override val locationPermissionDenied = "Location access is off. Tap to open settings."
     override val noResults = "No cities match that name"
     override val today = "Today"
     override fun temperature(celsius: Double) = "31°"

@@ -16,6 +16,18 @@ class SearchTextProviderImpl(private val context: Context) : SearchTextProvider 
     override val currentLocation: String
         get() = context.getString(R.string.search_current_location)
 
+    override val requestLocationPermission: String
+        get() = context.getString(R.string.search_request_location_permission)
+
+    override val requestCurrentLocation: String
+        get() = context.getString(R.string.search_request_current_location)
+
+    override val findingLocation: String
+        get() = context.getString(R.string.search_finding_location)
+
+    override val locationPermissionDenied: String
+        get() = context.getString(R.string.search_location_permission_denied)
+
     override val noResults: String get() = context.getString(R.string.search_no_results)
 
     override val today: String get() = context.getString(R.string.search_today)

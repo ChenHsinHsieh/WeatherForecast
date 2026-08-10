@@ -11,7 +11,7 @@ import com.interview.weatherforecast.core.domain.model.CityForecast
 @Immutable
 data class SearchUiState(
     val query: String = "",
-    val currentLocation: CurrentLocationUi = CurrentLocationUi.Idle,
+    val currentLocationUi: CurrentLocationUi = CurrentLocationUi.Init,
     val results: SearchResults = SearchResults.Idle,
 ) : FsmState
 
@@ -95,20 +95,31 @@ data class DayCellUi(
 
 sealed interface CurrentLocationUi {
 
-    /** Initial, unloaded and greyed out. Nothing is fetched until the card is tapped. */
-    data object Idle : CurrentLocationUi
+    val title: String
 
-    data object RequestingPermission : CurrentLocationUi
+    /**
+     * Entered, nothing asked for yet. Distinct from [Idle] so that the reducer can let entering
+     * the screen leave this state and no other — see [SearchIntent.CurrentLocationEntered].
+     * Nothing ever transitions back here, so its blank title is on screen for one frame at most.
+     */
+    data object Init : CurrentLocationUi {
+        override val title: String = ""
+    }
+
+    /** Asked once and declined. Unloaded and greyed out; a tap re-enters the flow. */
+    data class Idle(override val title: String) : CurrentLocationUi
+
+    data class RequestingPermission(override val title: String) : CurrentLocationUi
 
     /** Shows an "open settings" prompt. */
-    data object PermanentlyDenied : CurrentLocationUi
+    data class PermanentlyDenied(override val title: String, val message: String) : CurrentLocationUi
 
-    data object Locating : CurrentLocationUi
+    data class Locating(override val title: String) : CurrentLocationUi
 
-    data class Failed(val message: String) : CurrentLocationUi
+    data class Failed(override val title: String, val message: String) : CurrentLocationUi
 
     @Immutable
-    data class Loaded(val city: City, val card: CityCardUi.Loaded) : CurrentLocationUi
+    data class Loaded(override val title: String, val city: City, val card: CityCardUi.Loaded) : CurrentLocationUi
 }
 
 sealed interface SearchIntent : FsmIntent {
@@ -122,6 +133,12 @@ sealed interface SearchIntent : FsmIntent {
     data class CardClicked(val cityId: Long) : SearchIntent
 
     data object CurrentLocationClicked : SearchIntent
+
+    /**
+     * The screen was entered. Fired on every entry — a first launch, a rotation, a return from
+     * Detail — and reduced only from [CurrentLocationUi.Init], so only the first one counts.
+     */
+    data object CurrentLocationEntered : SearchIntent
 
     // Reported back by the UI.
     data class PermissionResult(

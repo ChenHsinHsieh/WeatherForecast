@@ -17,6 +17,18 @@ interface SearchTextProvider {
     /** "Current Location". */
     val currentLocation: String
 
+    /** The title for requesting location permission card **/
+    val requestLocationPermission: String
+
+    /** The title for requesting current location permission card **/
+    val requestCurrentLocation: String
+
+    /** The title for finding location card **/
+    val findingLocation: String
+
+    /** The prompt a permanently denied Current Location card wears in place of a forecast. */
+    val locationPermissionDenied: String
+
     /** Shown when a search matched nothing. */
     val noResults: String
 
