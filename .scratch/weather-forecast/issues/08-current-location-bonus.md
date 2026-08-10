@@ -123,3 +123,73 @@ Effects use ordered `awaitItem()`; terminal state uses `expectMostRecentItem()`.
 - Manual check: without permission, tapping the card shows the system dialog; granting it fills the
   card with local weather
 - After denying twice, the card shows the "open settings" prompt and tapping opens system settings
+
+## Comments
+
+**2026-08-10 — implemented in `088eb7a`.**
+
+Built as specified. `./gradlew build` passes: 17 `SearchViewModelTest` cases (8 new), every other
+module's tests, and lint across all modules.
+
+Two notes on things the spec settled that the implementation had to bend around:
+
+- **`ACCESS_COARSE_LOCATION` needs `@SuppressLint("MissingPermission")`** on the `getCurrentLocation`
+  call. Lint wants the permission proven at the call site; the `SecurityException` branch the spec
+  prescribes *is* that proof, so the check is suppressed rather than obeyed — the same call the spec
+  made for `VectorRaster` on the backgrounds.
+- **`PermanentlyDenied` was terminal.** Settings reports nothing back, so a permission granted there
+  never reached the machine and the card stayed dead for the life of the process. The screen now
+  re-asks on the way back from Settings, which delivers the answer through the existing
+  `PermissionResult(granted = true)` transition. The reducer's `CurrentLocationClicked` table is
+  untouched.
+
+### Revisions after review
+
+The card was then reworked, and `spec.md` revised to match — decisions **31** and **32**:
+
+- **The screen asks on entry, not on a tap.** Reverses decision 15. The card is the first row of the
+  start destination, and one that only fills in if you happen to tap it is a feature most users never
+  find. Price: the system permission dialog now appears on first launch with nothing preceding it.
+- **Copy moved onto `CurrentLocationUi`.** Each branch carries its own `title`, so the card renders
+  strings rather than picking between two parameters by state — which is what §10 asks for. The
+  title now names what a tap will do instead of reading `Current Location` in all five states.
+- **A loaded card keeps the city's name and wears a pin.** Retitling it `Current Location` threw away
+  the name the geocoder had just resolved; `CityWeatherCard` gained a `rightCornerContent` slot
+  instead.
+- `SearchUiState.currentLocation` is now `currentLocationUi`.
+- **`Idle` is a `data class`, not a `data object`.** Denying the permission once returns the card
+  there, and an object's title could only be a hard-coded `""` — the card rendered a pin and no text
+  at all. It now carries `SearchTextProvider`'s wording like every other branch. `RequestingPermission`
+  also stopped showing the spinner: the system dialog is up, so there is nothing to wait on yet.
+
+### Three findings left unactioned, because the spec decides them
+
+1. **No timeout on the fix** (spec: "**No timeout**"). `getCurrentLocation` sets no duration limit,
+   and `Locating` ignores taps, so a fix that never lands leaves the card spinning with no way out
+   but restarting the process. `CurrentLocationRequest.Builder().setDurationMillis(...)` would let it
+   fall to `Failed` and be retried.
+2. **A dismissed *first* permission dialog reads as permanently denied.** The spec gives the
+   expression verbatim; `shouldShowRequestPermissionRationale` returns `false` both before the first
+   ask and after the last, so dismissing the dialog with Back — rather than choosing Deny — jumps the
+   card straight to the "open settings" prompt. Recoverable now that the settings hop re-asks, but
+   the prompt is wrong. A remembered "has asked before" flag would separate the two.
+3. **`SearchEffect.OpenAppSettings` is unreachable.** The spec has the reducer no-op on
+   `PermanentlyDenied` and the card open settings from the UI layer, so nothing emits the effect. Its
+   `when` branch is wired to the same helper the card uses. Worth deleting from the contract, which
+   is ticket 05's.
+
+### The entry guard, added afterwards
+
+Decision 31's "ask on entry" was at first a `LaunchedEffect` keyed on the lifecycle owner and
+guarded by `is Idle`. Both halves of that were wrong: a rotation builds a new lifecycle owner, and
+returning from Detail recomposes the screen over a `SearchViewModel` that outlived it, so a user who
+had declined once — and was therefore sitting in `Idle` — got the system dialog again on every
+rotation and every trip back from Detail, until they granted it or declined a second time.
+
+Fixed with the shape decision 28 already settled for Detail. `CurrentLocationUi.Init` is now the
+initial state and `Idle` means "asked once, declined"; a new `CurrentLocationEntered` intent is
+reduced from `Init` and nowhere else, so every later entry is a free no-op. The guard is in the
+reducer, not the screen. A tap is deliberate and still leaves `Init`, `Idle` or `Failed`.
+
+Two tests hold it down: re-entering after a decline emits nothing, and a tap from that same state
+still asks.

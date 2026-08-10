@@ -420,7 +420,7 @@ twice — or deliberately not said at all in dense rows of hours and days.
 @Immutable
 data class SearchUiState(
     val query: String = "",
-    val currentLocation: CurrentLocationUi = CurrentLocationUi.Idle,
+    val currentLocationUi: CurrentLocationUi = CurrentLocationUi.Idle,
     val results: SearchResults = SearchResults.Idle,
 ) : FsmState
 
@@ -484,16 +484,39 @@ data class DayCellUi(
     val low: String,                   // "23°"
 )
 
+// Every branch carries its own `title`, so the card renders copy rather than choosing it —
+// see decision 32.
 sealed interface CurrentLocationUi {
-    data object Idle : CurrentLocationUi               // initial, unloaded and greyed out
-    data object RequestingPermission : CurrentLocationUi
-    data object PermanentlyDenied : CurrentLocationUi  // shows an "open settings" prompt
-    data object Locating : CurrentLocationUi
-    data class Failed(val message: String) : CurrentLocationUi
+    val title: String
+
+    // Entered, nothing asked for yet. Distinct from `Idle` so that entering the screen can be
+    // reduced from here and nowhere else — see decision 31.
+    data object Init : CurrentLocationUi {
+        override val title: String = ""
+    }
+
+    // Asked once and declined. A class rather than an object so that the title a denial returns
+    // the card to can come from `SearchTextProvider` — see decision 32.
+    data class Idle(override val title: String) : CurrentLocationUi
+    data class RequestingPermission(override val title: String) : CurrentLocationUi
+    data class PermanentlyDenied(                      // shows an "open settings" prompt
+        override val title: String,
+        val message: String,
+    ) : CurrentLocationUi
+    data class Locating(override val title: String) : CurrentLocationUi
+    data class Failed(override val title: String, val message: String) : CurrentLocationUi
     @Immutable
-    data class Loaded(val city: City, val card: CityCardUi.Loaded) : CurrentLocationUi
+    data class Loaded(
+        override val title: String,
+        val city: City,
+        val card: CityCardUi.Loaded,
+    ) : CurrentLocationUi
 }
 ```
+
+The title is not one string in five places: the card names what a tap will *do* while it is unloaded
+(`Request Location Permission`, `Locating…`, `Request Current Location`) and only says
+`Current Location` once it holds a forecast.
 
 `@Immutable` sits on the branch that actually holds a `List` — `CityCardUi.Loaded`, and
 `CurrentLocationUi.Loaded` through it — rather than on the sealed parent, which is what §12's
@@ -509,6 +532,7 @@ sealed interface SearchIntent : FsmIntent {
     data class CardBecameVisible(val cityId: Long) : SearchIntent
     data class CardClicked(val cityId: Long) : SearchIntent        // retry, for Failed cards only
     data object CurrentLocationClicked : SearchIntent
+    data object CurrentLocationEntered : SearchIntent      // only reduced from Init
     // reported back by the UI
     data class PermissionResult(val granted: Boolean, val permanentlyDenied: Boolean) : SearchIntent
     // results fed back as intents
@@ -546,7 +570,8 @@ state transition, which `/mvi-structure` explicitly warns against.
 | Scrolling away | In-flight requests are **not** cancelled. By the time the card returns it is already `Loaded`, and cancelling would just re-fetch on the way back |
 | Card taps | Only a `Failed` card retries (`CardClicked`). `NotRequested`, `Loading` and `Loaded` all navigate to Detail |
 | Unloaded card rendering | Name, flag, subtitle and a background render from the first paint. The condition is not known yet, so the background is `WeatherCondition.UNKNOWN`; the temperature block is a shimmering `Spacer`, not a spinner |
-| Current Location card | Starts at `Idle` regardless of permission state and fetches nothing until tapped |
+| Current Location card | Starts at `Init` and the screen fires `CurrentLocationEntered` on entry, so the permission is asked for without a tap — see decision 31. The reducer accepts that intent from `Init` alone, so the rotation and the return from Detail that fire it again are free no-ops. A tap re-enters the flow from `Idle` or `Failed` afterwards |
+| Loaded Current Location card | Keeps the resolved city's own name and wears a location pin in the card's top-right `rightCornerContent` slot, rather than being retitled — see decision 32 |
 
 ### Permission flow
 
@@ -578,6 +603,12 @@ val launcher = rememberLauncherForActivityResult(RequestPermission()) { granted 
 ```
 
 A `PermanentlyDenied` card opens `ACTION_APPLICATION_DETAILS_SETTINGS` when tapped. **No dialog.**
+
+Settings reports nothing back, so a permission granted there would leave `PermanentlyDenied`
+terminal and the card dead for the life of the process. The screen re-launches the request when it
+resumes from that hop: the launcher answers `granted` without UI, which reaches the machine through
+the `PermissionResult` transition that already exists, and a still-denied answer reduces to the same
+state and is a free no-op.
 
 ---
 
@@ -684,7 +715,7 @@ the same way, and MockK is deliberately absent.
 | Location | Coverage |
 |---|---|
 | `:core:data` | **Mappers**: parallel arrays collapsing to the shortest column, `is_day` included; the hourly front cut; `take(24)`; `is_day` mapping 1 → day and 0 → night; WMO → nine conditions including the `UNKNOWN` fallback; a geocoding response with no `results` key; zone-name parse failure falling back to the offset |
-| `:features:search` | `SearchViewModel`: the card state machine, `CardBecameVisible` deduplication, debounce cancelling the previous query, blank queries, the three permission branches, the current-location flow |
+| `:features:search` | `SearchViewModel`: the card state machine, `CardBecameVisible` deduplication, debounce cancelling the previous query, blank queries, the three permission branches, the current-location flow, and the entry guard — re-entering never re-asks, while a tap still does |
 | `:features:detail` | `DetailViewModel`: `Init` → `Loading` → `Content` / `Failed`, Retry, the guard that keeps a repeated `Load` from re-fetching, and hourly cells following the forecast's own `isDay` |
 
 Tools: JUnit4, `kotlinx-coroutines-test`, Turbine. A `StateFlow` replays its current value and emits
@@ -767,6 +798,8 @@ Each entry records what was chosen and what it beat.
 | 29 | `Init` and `Loading` render a shimmer skeleton rather than a spinner | Matches decision 27's reasoning on the Search card: the screen's shape is known before its data is, so drawing that shape beats a centred spinner and stops the layout jumping when the forecast lands. `LoadingIndicator` is consequently used by Search alone |
 
 | 30 | `is_day` is requested per hour, not inferred from the hour number | The Detail hour cells originally wore the daytime icon unconditionally, because `HourlyForecast` carried no daylight flag — 03:00 drew a sun. Rejected: deriving it from the timestamp (`hour in 6..17`), which is wrong for most of the year outside the tropics and all year above the Arctic Circle, and which re-derives from a clock exactly what §4 says the provider already answers; and `daily=sunrise,sunset` (more payload, plus a hand-written boundary comparison). The column rides the existing parallel-array machinery, so the shortest-column collapse and the front cut cover it unchanged. Note this does **not** apply to the *daily* rows in either screen: a row summarising a whole day wears the daytime icon by convention, and there is no night to pick |
+| 31 | **Reverses decision 15**: the screen fires `CurrentLocationClicked` on entry, so the card asks for the permission without a tap | Decision 15 kept the fix behind a tap because `getCurrentLocation` costs power and several seconds. What it did not weigh: the card is the *first row of the start destination*, and an unloaded first row that only fills in if you happen to tap it is a feature most users never find. The cost decision 15 was protecting is only paid once the permission is granted — a denied or never-granted permission returns immediately and asks for no fix at all. Consequence: the system permission dialog now appears on first launch with no user action preceding it, which is the real price of this reversal and the thing to revisit if it tests badly. Only who sends the first intent changed. "On entry" fires on every entry — a rotation and a return from Detail both rebuild the screen over a surviving ViewModel — so the intent it sends, `CurrentLocationEntered`, is reduced from `Init` and nowhere else. That guard is decision 28's, in the reducer rather than the UI, and it is why `Init` exists apart from the `Idle` a denial returns to: without it a user who declined once is asked again on every rotation. A tap stays deliberate and is honoured from `Init`, `Idle` or `Failed` |
+| 32 | The card's copy moves onto `CurrentLocationUi`, and the loaded card keeps the city's name plus a pin | Two changes with one cause. **Copy**: the card previously took `title` and `permissionDeniedPrompt` as parameters and picked between them by state, which is a composable choosing text — §10 says the ViewModel formats and `UiState` holds strings, so the strings moved onto the branches. That also let the title stop being one word for five different situations. **The pin**: overriding `CityWeatherCard`'s title to read `Current Location` threw away the city name the geocoder had just resolved — the user learned less from a loaded card than from an unloaded one. A `rightCornerContent` slot on the card carries a location pin instead, so the card says both. Rejected: a `isCurrentLocation: Boolean` flag on `CityCardUi` (the card would then own the pin's meaning, and Search's only other consumer would carry a field that is always false). Consequence: `Idle` had to stop being a `data object` — denying the permission once returns the card there, and as an object its title could only be a hard-coded `""`, so the card rendered a pin and no text at all. The one `Idle("")` left is `SearchUiState`'s default, which decision 31 leaves on screen for at most a frame |
 
 ### One correction
 
