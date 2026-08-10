@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.WeatherForecast" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark only, matching `WeatherTheme`. The window background is the Compose background colour
+         so the launch window does not flash white before the first frame. -->
+    <style name="Theme.WeatherForecast" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/sky_deep</item>
+    </style>
 </resources>
