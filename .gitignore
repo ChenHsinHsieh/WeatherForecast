@@ -1,6 +1,10 @@
 *.iml
 .gradle
 /local.properties
+# Release signing. The credentials, and any keystore that ended up in the tree by accident.
+/keystore.properties
+*.jks
+*.keystore
 .idea/
 .DS_Store
 build/
