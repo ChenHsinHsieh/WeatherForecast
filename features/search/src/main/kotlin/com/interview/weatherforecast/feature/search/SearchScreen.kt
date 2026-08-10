@@ -204,7 +204,7 @@ private fun LazyListScope.results(
         SearchResults.Idle -> Unit
 
         SearchResults.Searching -> item {
-            LoadingIndicator(modifier = Modifier.fillMaxWidth())
+            LoadingIndicator(modifier = Modifier.fillMaxWidth().padding(top = Dimen.spaceM))
         }
 
         SearchResults.Empty -> item {
@@ -213,7 +213,7 @@ private fun LazyListScope.results(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = Dimen.spaceM),
             )
         }
 
@@ -223,7 +223,7 @@ private fun LazyListScope.results(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(top = Dimen.spaceM),
             )
         }
 

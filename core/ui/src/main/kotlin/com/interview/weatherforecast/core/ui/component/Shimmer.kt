@@ -31,22 +31,22 @@ import com.interview.weatherforecast.core.ui.theme.WeatherTheme
  * would carry the text once it lands, so the shimmer stays inside the dark palette.
  */
 fun Modifier.shimmerEffect(): Modifier = composed {
-    val base = MaterialTheme.colorScheme.surfaceVariant
-    val sweep = MaterialTheme.colorScheme.onSurfaceVariant
+    val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
+    val sweep = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
     var size by remember { mutableStateOf(IntSize.Zero) }
     val transition = rememberInfiniteTransition(label = "shimmer")
     val startOffsetX by transition.animateFloat(
-        initialValue = -2 * size.width.toFloat(),
-        targetValue = 2 * size.width.toFloat(),
+        initialValue = -1 * size.width.toFloat(),
+        targetValue = 1 * size.width.toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(2000)
+            animation = tween(1000)
         ),
         label = "shimmerOffset"
     )
 
     background(
         brush = Brush.linearGradient(
-            colors = listOf(base, sweep, base),
+            colors = listOf(base, sweep, sweep, base),
             start = Offset(startOffsetX, 0f),
             end = Offset(startOffsetX + size.width.toFloat(), size.height.toFloat())
         )
