@@ -11,4 +11,4 @@ internal const val APK_BASE_NAME = "WeatherForecast"
  * bumping this is the whole bump. A build server overrides it with `-PversionName=`, and numbers a
  * release with `-Prelease=`, rather than editing this file.
  */
-internal const val VERSION_NAME = "1.0.0"
+internal const val VERSION_NAME = "1.0.1"
