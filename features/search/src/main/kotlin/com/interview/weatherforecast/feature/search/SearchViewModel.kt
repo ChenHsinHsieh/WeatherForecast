@@ -34,7 +34,11 @@ class SearchViewModel(
     private val drawables: WeatherDrawableProvider,
     private val flagUrls: FlagUrlProvider,
     private val dateFormatter: DateFormatter,
-) : FsmViewModel<SearchUiState, SearchEffect, SearchIntent>(SearchUiState()) {
+) : FsmViewModel<SearchUiState, SearchEffect, SearchIntent>(
+    // The card is readable from the first frame: without the permission the screen never sends
+    // `CurrentLocationEntered`, so `Init` is what the user sees until they tap it.
+    SearchUiState(currentLocationUi = CurrentLocationUi.Init(text.requestLocationPermission)),
+) {
 
     private val searchJob = SupervisorJob(parent = viewModelScope.coroutineContext.job)
     private val searchScope: CoroutineScope = viewModelScope + searchJob

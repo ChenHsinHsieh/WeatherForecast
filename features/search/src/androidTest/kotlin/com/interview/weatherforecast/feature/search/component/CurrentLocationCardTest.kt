@@ -36,6 +36,17 @@ class CurrentLocationCardTest {
         }
     }
 
+    /** Nothing has been asked yet, and without the permission nothing will be until this is tapped. */
+    @Test
+    fun anUntouchedCardShowsItsTitleAndStaysTappable() {
+        setCard(CurrentLocationUi.Init("request-permission"))
+
+        composeRule.onNodeWithText("request-permission").assertIsDisplayed()
+        composeRule.onNodeWithText("request-permission").performClick()
+
+        assertEquals(1, clicks)
+    }
+
     @Test
     fun anIdleCardShowsItsTitleAndStaysTappable() {
         setCard(CurrentLocationUi.Idle("request-permission"))

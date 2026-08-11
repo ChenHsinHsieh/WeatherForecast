@@ -3,6 +3,7 @@ package com.interview.weatherforecast.feature.search
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -103,11 +104,18 @@ fun SearchScreen(
         }
     }
 
+    // Only an already-held permission enters on its own: entering the app is not a request to be
+    // asked for location, so without it the card stays untouched and the ask waits for a tap. The
+    // read is the screen's rather than the reducer's because it is an Android question, and the one
+    // Android question the launcher cannot answer without a dialog.
+    //
     // Fired on every entry, including a rotation or a return from Detail. Whether an entry counts
-    // is the reducer's call, not this effect's: it may leave `Init` alone, so someone who has
-    // already declined is not asked again.
+    // is still the reducer's call, not this effect's: it may leave `Init` alone, so a card that has
+    // moved on is not restarted.
     LaunchedEffect(viewModel) {
-        viewModel.onIntent(SearchIntent.CurrentLocationEntered)
+        if (context.hasLocationPermission()) {
+            viewModel.onIntent(SearchIntent.CurrentLocationEntered)
+        }
     }
 
     SearchScreen(
@@ -124,6 +132,14 @@ fun SearchScreen(
 }
 
 private const val LOCATION_PERMISSION = Manifest.permission.ACCESS_COARSE_LOCATION
+
+/**
+ * A read, not a request: the launcher is still the only thing that asks. Entering needs the answer
+ * without a dialog, which the launcher cannot give and `shouldShowRequestPermissionRationale` cannot
+ * either — it is `false` both before the first ask and after the last.
+ */
+private fun Context.hasLocationPermission(): Boolean =
+    checkSelfPermission(LOCATION_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
 /** Where a permanently denied card sends the user; the app can no longer ask for itself. */
 private fun Context.openAppSettings() {

@@ -202,7 +202,7 @@ it as if it were. With the system location setting off, `getCurrentLocation` doe
 not fail — it reports the same empty result as a fix that was merely unlucky. Combined with the
 spec's "no timeout" that meant the commonest reason for no fix produced an unbounded spinner.
 
-`LocationProviderImpl` now takes a `SettingsClient` and asks `checkLocationSettings` before
+`LocationProviderImpl` then took a `SettingsClient` and asked `checkLocationSettings` before
 attempting a fix; failure — a setting the user could turn on, or a capability this device does not
 have — resolves to `LocationUnavailable` without waiting. Finding 1 above is closed at the same
 time: the fix carries `setDurationMillis(10_000)`, so one that never lands drops the card to
@@ -213,3 +213,48 @@ What this deliberately does *not* do is offer to fix it. `checkLocationSettings`
 UX — but it needs an `Activity`, an `IntentSender` effect and a result contract, and it wants a
 `WeatherError.LocationDisabled` to render against. That is the next ticket, not this fix. Until then
 a user with location switched off sees the generic failure and a tap that cannot succeed.
+
+### Entry stops asking — decision **35**, amending 31
+
+Decision 31 named its own price: the system dialog appeared on first launch with nothing preceding
+it, "the thing to revisit if it tests badly". It does. A fresh install interrupted itself with a
+dialog about a card the user had not looked at yet, and a dialog nothing on screen has explained is
+the one most likely to be dismissed for good — which, per finding 2 above, reads as permanently
+denied.
+
+`SearchScreen` now reads the permission before sending the intent, and sends it only when it is
+already held:
+
+```kotlin
+LaunchedEffect(viewModel) {
+    if (context.hasLocationPermission()) {
+        viewModel.onIntent(SearchIntent.CurrentLocationEntered)
+    }
+}
+```
+
+`Context.checkSelfPermission` is the read — no new dependency at minSdk 26. The gate is in the
+screen rather than the reducer because the question is Android's, and it is the one Android question
+the launcher cannot answer silently: a held permission it answers without UI, a missing one only by
+asking. Nothing in the contract, the reducer or the ViewModel's tests changed, and decision 31's
+gain survives intact for anyone who has granted the permission — which, after the first run, is
+everyone who ever will.
+
+**What that opened, and how it was closed.** `CurrentLocationUi.Init` is no longer transient: without
+the permission the card stays there until it is tapped, and as a `data object` its title could only
+be a hard-coded `""`, so the first row of a fresh install was a location pin with no text beside it.
+`Init` is now `data class Init(val title: String)` — decision 32's move on `Idle`, for decision 32's
+reason — and `SearchViewModel` builds its initial state from the constructor:
+
+```kotlin
+) : FsmViewModel<SearchUiState, SearchEffect, SearchIntent>(
+    SearchUiState(currentLocationUi = CurrentLocationUi.Init(text.requestLocationPermission)),
+) {
+```
+
+That is `DetailViewModel`'s shape, which already builds its header the same way. `SearchUiState`'s
+default argument stays `Init("")` — no `SearchTextProvider` reaches a default argument — and only
+previews and the stateless-screen tests ever see it.
+
+Two tests hold it: the ViewModel's initial state carries the provider's wording, and an `Init` card
+renders that wording and stays tappable.

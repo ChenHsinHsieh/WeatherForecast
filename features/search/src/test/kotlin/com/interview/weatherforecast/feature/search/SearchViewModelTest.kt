@@ -182,6 +182,16 @@ class SearchViewModelTest {
         }
     }
 
+    /** Without the permission the screen sends nothing, so `Init` is what a launch renders. */
+    @Test
+    fun `the card names what a tap will do before anything has been asked`() = runTest {
+        val viewModel = viewModel()
+
+        val initial = viewModel.state.value.currentLocationUi
+        assertTrue(initial is CurrentLocationUi.Init)
+        assertEquals(FakeSearchTextProvider().requestLocationPermission, initial.title)
+    }
+
     @Test
     fun `tapping the idle current location card asks for the permission`() = runTest {
         val viewModel = viewModel()

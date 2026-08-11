@@ -11,7 +11,9 @@ import com.interview.weatherforecast.core.domain.model.CityForecast
 @Immutable
 data class SearchUiState(
     val query: String = "",
-    val currentLocationUi: CurrentLocationUi = CurrentLocationUi.Init,
+    // Blank because no `SearchTextProvider` reaches a default argument. `SearchViewModel` builds its
+    // initial state with the real wording, the way `DetailViewModel` builds its header.
+    val currentLocationUi: CurrentLocationUi = CurrentLocationUi.Init(title = ""),
     val results: SearchResults = SearchResults.Idle,
 ) : FsmState
 
@@ -100,11 +102,13 @@ sealed interface CurrentLocationUi {
     /**
      * Entered, nothing asked for yet. Distinct from [Idle] so that the reducer can let entering
      * the screen leave this state and no other — see [SearchIntent.CurrentLocationEntered].
-     * Nothing ever transitions back here, so its blank title is on screen for one frame at most.
+     *
+     * Nothing ever transitions back here, but the card stays here for as long as the permission is
+     * missing: the screen only sends [SearchIntent.CurrentLocationEntered] when it is already held.
+     * That is why this carries a title of its own rather than being an object with a blank one —
+     * on a launch without the permission it is the state the user actually reads.
      */
-    data object Init : CurrentLocationUi {
-        override val title: String = ""
-    }
+    data class Init(override val title: String) : CurrentLocationUi
 
     /** Asked once and declined. Unloaded and greyed out; a tap re-enters the flow. */
     data class Idle(override val title: String) : CurrentLocationUi
