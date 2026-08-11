@@ -1,10 +1,13 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.build.api.variant.ApplicationAndroidComponentsExtension
+import com.interview.weatherforecast.buildlogic.APK_BASE_NAME
 import com.interview.weatherforecast.buildlogic.APPLICATION_ID
 import com.interview.weatherforecast.buildlogic.TARGET_SDK
-import com.interview.weatherforecast.buildlogic.VERSION_CODE
-import com.interview.weatherforecast.buildlogic.VERSION_NAME
 import com.interview.weatherforecast.buildlogic.configureAndroid
+import com.interview.weatherforecast.buildlogic.releaseCandidate
 import com.interview.weatherforecast.buildlogic.releaseSigningCredentials
+import com.interview.weatherforecast.buildlogic.versionCodeOf
+import com.interview.weatherforecast.buildlogic.versionName
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
@@ -13,13 +16,19 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("com.android.application")
 
+        // One declaration, two fields: the code is derived from the name, so a bump that moves one
+        // without the other is not expressible. Read out here because `defaultConfig` has a
+        // `versionName` of its own.
+        val name = versionName
+        val code = versionCodeOf(name, releaseCandidate)
+
         extensions.configure<ApplicationExtension> {
             configureAndroid(this)
             defaultConfig {
                 applicationId = APPLICATION_ID
                 targetSdk = TARGET_SDK
-                versionCode = VERSION_CODE
-                versionName = VERSION_NAME
+                versionName = name
+                versionCode = code
             }
 
             // Absent credentials leave `signingConfig` null, which is AGP's own default: the release
@@ -49,6 +58,17 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                         "proguard-rules.pro",
                     )
                     signingConfig = release
+                }
+            }
+        }
+
+        // `WeatherForecast-1.0.0.apk` rather than `app-release.apk`: what an APK is a build of is
+        // the first thing anyone asks of one sitting in a downloads folder. Debug and release are
+        // still told apart by the directory they land in, which is where AGP puts them.
+        extensions.configure<ApplicationAndroidComponentsExtension> {
+            onVariants { variant ->
+                variant.outputs.forEach { output ->
+                    output.outputFileName.set("$APK_BASE_NAME-$name.apk")
                 }
             }
         }
